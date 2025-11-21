@@ -1,0 +1,517 @@
+OCI (Always Free) INFRASTRUCTURE SETUP - DETAILED STEP-BY-STEP GUIDE
+
+TABLE OF CONTENTS
+
+1. Oracle Cloud Infrastructure Account Setup
+2. Virtual Cloud Network (VCN) Configuration
+3. Subnet Configuration
+4. Security Lists Setup
+5. Internet Gateway Configuration
+6. Route Table Setup
+7. Compute Instance Creation
+8. Database Instance Setup
+9. Load Balancer (if needed)
+10. DNS and Network Configuration
+
+============================================================
+
+1. ORACLE CLOUD INFRASTRUCTURE ACCOUNT SETUP
+
+1.1 Create Oracle Cloud Account
+- Click this → Go to https://www.oracle.com/cloud/free/
+- Click this → Click "Start for Free" button
+- Click this → You'll be redirected to Oracle Cloud sign-in page
+- Click this → Click "Create an Account" link
+- Enter this → Your email address in the "Email" field
+- Click this → Click "Continue" button
+- Enter this → Your first name in the "First Name" field
+- Enter this → Your last name in the "Last Name" field
+- Enter this → Your country/region from the dropdown
+- Click this → Check the box "I agree to the terms and conditions"
+- Click this → Click "Continue" button
+- Wait this → Wait for the verification email to arrive (usually within 1-2 minutes)
+- Open this → Check your email inbox
+- Look for this → Email from Oracle Cloud with subject "Verify your Oracle Cloud Account"
+- Open this → Open the verification email
+- Click this → Click the "Verify Email" button in the email
+- Wait this → Wait for the verification page to load
+- Create this → Create your Oracle Cloud account password
+- Enter this → Password in the "Password" field (minimum 12 characters, include uppercase, lowercase, number, and special character)
+- Confirm this → Confirm the same password in the "Confirm Password" field
+- Click this → Click "Continue" button
+
+1.2 Verify Your Account
+- Enter this → Your phone number in the verification page
+- Click this → Click "Send Code" button
+- Wait this → Wait for SMS to arrive with verification code
+- Enter this → 6-digit code from SMS in the verification field
+- Click this → Click "Verify" button
+- Enter this → Credit card information for verification (no charges for Always Free tier)
+- Click this → Click "Continue" button
+- Wait this → Wait for credit card verification to complete
+- Enter this → Verification code sent to your card (if required)
+- Click this → Click "Verify" button
+
+1.3 Complete Account Setup
+- Enter this → Your company name (or use personal name if individual)
+- Enter this → Your job title
+- Enter this → Your business email (can be same as account email)
+- Enter this → Your business phone number
+- Select this → Industry from the dropdown menu
+- Select this → How many cloud users in your organization
+- Click this → Click "Submit" button
+- Wait this → Wait for account setup to complete
+- Click this → Click "Go to Console" button
+- Save this → Save your Oracle Cloud Console URL: https://cloud.oracle.com
+
+============================================================
+
+2. VIRTUAL CLOUD NETWORK (VCN) CONFIGURATION
+
+2.1 Access Networking Section
+- Click this → Sign in to Oracle Cloud Console
+- Click this → Click the "Navigation Menu" icon (three horizontal lines) in the top-left corner
+- Click this → Click "Networking" in the main navigation menu
+- Click this → Click "Virtual Cloud Networks" from the submenu
+- Click this → You'll be on the VCN dashboard page
+
+2.2 Create VCN
+- Click this → Click "Create Virtual Cloud Network" button
+- Enter this → Name for your VCN in the "Name" field (e.g., "EasyShop-VCN")
+- Select this → Compartment from the dropdown (usually "root compartment" or your created compartment)
+- Select this → Region from the dropdown (choose your preferred region)
+- Check this → Verify "Regional VCN" is selected (not "Zonal VCN")
+- Click this → Click "Create Virtual Cloud Network" button
+- Wait this → Wait for VCN creation to complete (usually 1-2 minutes)
+- Verify this → Check that VCN status shows as "Available"
+- Note this → Note down the VCN OCID (Oracle Cloud Identifier)
+
+2.3 Verify VCN Properties
+- Click this → Click on the VCN name you just created ("EasyShop-VCN")
+- Check this → Verify the VCN name is correct
+- Check this → Verify the compartment is correct
+- Check this → Verify the region is correct
+- Check this → Verify the CIDR block is 10.0.0.0/16 (default)
+- Check this → Verify DNS domain name is correct
+
+============================================================
+
+3. SUBNET CONFIGURATION
+
+3.1 Create Public Subnet
+- Click this → On the VCN page, click "Subnets" in the left navigation panel
+- Click this → Click "Create Subnet" button
+- Enter this → Name for subnet (e.g., "EasyShop-Public-Subnet") in the "Name" field
+- Select this → Subnet type: "Regional" from the dropdown
+- Enter this → CIDR block: "10.0.1.0/24" in the CIDR block field
+- Select this → Route table: "Default Route Table" from the dropdown
+- Select this → Security list: "Default Security List" from the dropdown
+- Click this → Click "Create Subnet" button
+- Wait this → Wait for subnet creation to complete
+- Verify this → Check that subnet status shows as "Available"
+
+3.2 Create Private Subnet (Optional for Always Free)
+- Click this → Click "Create Subnet" button again
+- Enter this → Name for subnet (e.g., "EasyShop-Private-Subnet") in the "Name" field
+- Select this → Subnet type: "Regional" from the dropdown
+- Enter this → CIDR block: "10.0.2.0/24" in the CIDR block field
+- Select this → Route table: "Default Route Table" from the dropdown
+- Select this → Security list: "Default Security List" from the dropdown
+- Select this → Check "Private Subnet" option
+- Click this → Click "Create Subnet" button
+- Wait this → Wait for subnet creation to complete
+- Verify this → Check that subnet status shows as "Available"
+
+3.3 Verify Subnet Properties
+- Click this → Click on the public subnet name you created
+- Check this → Verify subnet name is correct
+- Check this → Verify CIDR block is 10.0.1.0/24
+- Check this → Verify it's assigned to the correct VCN
+- Check this → Verify it's a public subnet (has internet access)
+- Check this → Verify route table is correct
+- Check this → Verify security list is correct
+
+============================================================
+
+4. SECURITY LISTS SETUP
+
+4.1 Configure Default Security List for Public Subnet
+- Click this → On the VCN page, click "Security Lists" in the left navigation panel
+- Click this → Click on "Default Security List for EasyShop-VCN"
+- Click this → Scroll down to "Ingress Security Rules" section
+- Click this → Click "Add Ingress Rules" button
+
+4.2 Add SSH Ingress Rule
+- Click this → Click "Add Ingress Rules" button
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "22" in the destination port range field
+- Enter this → Description: "SSH Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.3 Add HTTP Ingress Rule
+- Click this → Click "Add Ingress Rules" button again
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "80" in the destination port range field
+- Enter this → Description: "HTTP Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.4 Add HTTPS Ingress Rule
+- Click this → Click "Add Ingress Rules" button again
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "443" in the destination port range field
+- Enter this → Description: "HTTPS Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.5 Add Backend Service Ingress Rules
+- Click this → Click "Add Ingress Rules" button again for User Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3001" in the destination port range field
+- Enter this → Description: "User Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Product Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3002" in the destination port range field
+- Enter this → Description: "Product Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Order Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3003" in the destination port range field
+- Enter this → Description: "Order Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Payment Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3004" in the destination port range field
+- Enter this → Description: "Payment Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Notification Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3005" in the destination port range field
+- Enter this → Description: "Notification Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Admin Config Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3006" in the destination port range field
+- Enter this → Description: "Admin Config Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Reviews Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3007" in the destination port range field
+- Enter this → Description: "Reviews Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Currency Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3008" in the destination port range field
+- Enter this → Description: "Currency Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Language Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3009" in the destination port range field
+- Enter this → Description: "Language Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for Loyalty Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3010" in the destination port range field
+- Enter this → Description: "Loyalty Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button again for AI Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "8000" in the destination port range field
+- Enter this → Description: "AI Service" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.6 Configure Egress Security Rules
+- Click this → Scroll down to "Egress Security Rules" section
+- Click this → Click "Add Egress Rules" button
+- Enter this → Destination Type: "CIDR" in the destination type dropdown
+- Enter this → Destination CIDR: "0.0.0.0/0" in the destination CIDR field
+- Select this → IP Protocol: "All Protocols" from the dropdown
+- Enter this → Description: "Allow all outbound traffic" in the description field
+- Click this → Click "Add Egress Rules" button
+
+============================================================
+
+5. INTERNET GATEWAY CONFIGURATION
+
+5.1 Create Internet Gateway
+- Click this → On the VCN page, click "Internet Gateways" in the left navigation panel
+- Click this → Click "Create Internet Gateway" button
+- Enter this → Name for the gateway (e.g., "EasyShop-IG") in the "Name" field
+- Select this → Compartment from the dropdown (same as VCN)
+- Select this → VCN: "EasyShop-VCN" from the dropdown
+- Click this → Click "Create Internet Gateway" button
+- Wait this → Wait for Internet Gateway creation to complete
+- Verify this → Check that Internet Gateway status shows as "Available"
+
+5.2 Verify Internet Gateway Properties
+- Click this → Click on the Internet Gateway you created ("EasyShop-IG")
+- Check this → Verify gateway name is correct
+- Check this → Verify it's associated with the correct VCN
+- Check this → Verify the state is "Available"
+- Note this → Note down the Internet Gateway OCID
+
+============================================================
+
+6. ROUTE TABLE SETUP
+
+6.1 Create Custom Route Table
+- Click this → On the VCN page, click "Route Tables" in the left navigation panel
+- Click this → Click "Create Route Table" button
+- Enter this → Name for route table (e.g., "EasyShop-RT") in the "Name" field
+- Select this → Compartment from the dropdown (same as VCN)
+- Select this → VCN: "EasyShop-VCN" from the dropdown
+- Click this → Click "Create Route Table" button
+- Wait this → Wait for route table creation to complete
+
+6.2 Add Route Rule to Route Table
+- Click this → Click on the route table you just created ("EasyShop-RT")
+- Click this → Click "Add Route Rules" button
+- Select this → Target Type: "Internet Gateway" from the dropdown
+- Click this → Click the dropdown for "Target Internet Gateway"
+- Select this → Select the Internet Gateway you created ("EasyShop-IG")
+- Enter this → Destination CIDR Block: "0.0.0.0/0" in the destination field
+- Enter this → Description: "Route to internet" in the description field
+- Click this → Click "Add Route Rules" button
+
+6.3 Associate Route Table with Public Subnet
+- Click this → On the VCN page, click "Subnets" in the left navigation panel
+- Click this → Click on the public subnet ("EasyShop-Public-Subnet")
+- Click this → Click "Edit Subnet" button
+- Click this → Click the dropdown for "Route Table"
+- Select this → Select the route table you created ("EasyShop-RT")
+- Click this → Click "Save Changes" button
+- Wait this → Wait for the changes to apply
+
+============================================================
+
+7. COMPUTE INSTANCE CREATION
+
+7.1 Access Compute Section
+- Click this → Click the "Navigation Menu" icon (three horizontal lines)
+- Click this → Click "Compute" in the main navigation menu
+- Click this → Click "Instances" from the submenu
+- Click this → You'll be on the Compute Instances dashboard
+
+7.2 Create Compute Instance
+- Click this → Click "Create Instance" button
+- Enter this → Name: "EasyShop-Backend-Server" in the "Name" field
+- Select this → Compartment from the dropdown (typically root compartment)
+- Select this → Availability Domain: Select any available domain from the dropdown
+- Select this → Image: "Oracle Linux 8" from the image dropdown
+- Select this → Shape: "VM.Standard.E4.Flex" from the shape dropdown (Always Free eligible)
+- Click this → Click "Edit" under "Shape Config"
+- Enter this → OCPU Count: "1" in the OCPU field
+- Enter this → Memory (GB): "1" in the memory field
+- Click this → Click "Done" button
+
+7.3 Configure SSH Keys
+- Click this → Click "Add SSH Keys" section
+- Select this → Option: "Paste SSH Keys" from the dropdown
+- Enter this → Your public SSH key in the text area
+- Click this → If you don't have an SSH key, generate one using:
+  - Open Terminal on your local machine
+  - Run this → `ssh-keygen -t rsa -b 2048 -f ~/.ssh/easyshop_key`
+  - Press this → Press Enter to accept default location
+  - Enter this → Enter passphrase (or press Enter for no passphrase)
+  - Run this → `cat ~/.ssh/easyshop_key.pub`
+  - Copy this → Copy the entire output and paste in the SSH key field
+
+7.4 Configure Networking
+- Click this → Click "Networking Config" section
+- Select this → VCN Compartment: Select your compartment from dropdown
+- Select this → Virtual Cloud Network: "EasyShop-VCN" from the dropdown
+- Select this → Subnet Compartment: Select your compartment from dropdown
+- Select this → Subnet: "EasyShop-Public-Subnet" from the dropdown
+- Select this → "Assign a public IP address" option
+- Click this → Click "Create" button
+- Wait this → Wait for instance creation to complete (usually 3-5 minutes)
+
+7.5 Verify Instance Properties
+- Click this → Once creation completes, click on the instance name
+- Check this → Verify instance name is "EasyShop-Backend-Server"
+- Check this → Verify shape is "VM.Standard.E4.Flex"
+- Check this → Verify OCPU count is 1
+- Check this → Verify memory is 1 GB
+- Check this → Verify OS is Oracle Linux 8
+- Check this → Verify VCN is "EasyShop-VCN"
+- Check this → Verify subnet is "EasyShop-Public-Subnet"
+- Check this → Verify public IP address is assigned
+- Note this → Note down the public IP address
+
+7.6 Connect to the Instance
+- Click this → Open your terminal application
+- Run this → `ssh -i ~/.ssh/easyshop_key opc@[PUBLIC_IP_ADDRESS]`
+- Enter this → Enter passphrase if you set one for the SSH key
+- Verify this → You should see the Oracle Linux prompt
+- Run this → `sudo yum update -y` to update the system
+- Wait this → Wait for system updates to complete
+- Run this → `exit` to disconnect from the instance
+
+============================================================
+
+8. DATABASE INSTANCE SETUP
+
+8.1 Access Database Section
+- Click this → Click the "Navigation Menu" icon
+- Click this → Click "Database" in the main navigation menu
+- Click this → Click "MySQL Database System" from the submenu
+- Click this → You'll be on the MySQL Database dashboard
+
+8.2 Create MySQL Database System
+- Click this → Click "Create MySQL Database System" button
+- Enter this → Display name: "EasyShop-MySQL" in the Display Name field
+- Enter this → Database name: "EasyShop-DB" in the Database Name field
+- Select this → Compartment from the dropdown (root compartment)
+- Click this → Click "Always Free" option for Config Type
+- Select this → Shape: "MySQL VM.Standard.E4.Flex" from the dropdown (Always Free eligible)
+
+8.3 Configure Database Administrator
+- Enter this → Administrator Username: "admin" in the username field
+- Enter this → Administrator Password: "SecurePassword123!" in the password field
+- Confirm this → Confirm the same password in the confirm field
+- Click this → Click "Show Advanced Options" if available
+
+8.4 Configure Networking
+- Select this → Virtual Cloud Network Compartment: Select your compartment
+- Select this → Virtual Cloud Network: "EasyShop-VCN" from the dropdown
+- Select this → Subnet Compartment: Select your compartment
+- Select this → Subnet: "EasyShop-Public-Subnet" from the dropdown
+- Select this → "Assign a public IP address" option
+- Enter this → Hostname prefix: "easyshop-db" in the hostname field
+
+8.5 Configure Storage and Performance
+- Click this → Click "Show Advanced Options" if not already open
+- Select this → Storage: "50" GB (Always Free limit) from the storage dropdown
+- Select this → Memory: "1" GB (Always Free limit) from the memory dropdown
+- Click this → Click "Create" button
+- Wait this → Wait for database creation to complete (usually 10-15 minutes)
+
+8.6 Verify Database Properties
+- Click this → Once creation completes, click on the database name
+- Check this → Verify display name is "EasyShop-MySQL"
+- Check this → Verify database name is "EasyShop-DB"
+- Check this → Verify shape is "MySQL VM.Standard.E4.Flex"
+- Check this → Verify storage is 50 GB
+- Check this → Verify memory is 1 GB
+- Check this → Verify VCN is "EasyShop-VCN"
+- Check this → Verify subnet is "EasyShop-Public-Subnet"
+- Check this → Verify public IP address is assigned
+- Note this → Note down the MySQL endpoint and public IP address
+
+8.7 Connect to Database Instance
+- Click this → Go back to your compute instance
+- Connect to this → SSH into the compute instance: `ssh -i ~/.ssh/easyshop_key opc@[COMPUTE_PUBLIC_IP]`
+- Run this → `mysql -h [MYSQL_ENDPOINT] -u admin -p`
+- Enter this → Enter the database password when prompted
+- Verify this → You should see the MySQL prompt
+- Run this → `SHOW DATABASES;` to verify connection
+- Run this → `EXIT;` to exit MySQL
+- Run this → `exit` to disconnect from compute instance
+
+============================================================
+
+9. LOAD BALANCER CONFIGURATION (If Needed)
+
+9.1 Access Load Balancer Section (Optional for Always Free)
+Note: Load Balancer is not part of Always Free tier, so this section is optional
+- Click this → Click the "Navigation Menu" icon
+- Click this → Click "Networking" in the main navigation menu
+- Click this → Click "Load Balancers" from the submenu
+
+============================================================
+
+10. DNS AND NETWORK CONFIGURATION VERIFICATION
+
+10.1 Verify All Components are Connected
+- Click this → Go to the VCN page
+- Check this → Verify VCN "EasyShop-VCN" exists and is available
+- Check this → Verify Public Subnet "EasyShop-Public-Subnet" exists and is available
+- Check this → Verify Internet Gateway "EasyShop-IG" exists and is available
+- Check this → Verify Route Table "EasyShop-RT" exists and is properly configured
+- Check this → Verify Security List has all required rules
+
+10.2 Verify Compute Instance Connection
+- Connect to this → SSH into the compute instance
+- Run this → `ping 8.8.8.8` to test internet connectivity
+- Verify this → You should receive replies from Google DNS
+- Run this → `exit` to disconnect
+
+10.3 Verify Database Connection
+- Connect to this → SSH into the compute instance
+- Run this → `mysql -h [MYSQL_ENDPOINT] -u admin -p` to test database access
+- Enter this → Enter the database password
+- Verify this → You should successfully connect to MySQL
+- Run this → `EXIT;` to exit MySQL
+- Run this → `exit` to disconnect from the instance
+
+10.4 Document All Configuration Values
+- Save this → VCN OCID
+- Save this → Subnet OCID
+- Save this → Internet Gateway OCID
+- Save this → Instance Public IP Address
+- Save this → Instance OCID
+- Save this → MySQL Endpoint
+- Save this → MySQL Public IP
+- Save this → MySQL OCID
+
+CONCLUSION:
+
+Your OCI (Always Free) infrastructure is now completely set up with:
+- Virtual Cloud Network with public subnet
+- Security lists with all necessary ports open
+- Internet Gateway for external connectivity
+- Route Table directing traffic to internet
+- Compute instance (Always Free eligible)
+- MySQL Database (Always Free eligible)
+- All components properly connected and accessible

@@ -1,0 +1,383 @@
+events {
+    worker_connections 1024;
+}
+
+http {
+    upstream user_service {
+        server localhost:3001;
+    }
+
+    upstream product_service {
+        server localhost:3002;
+    }
+
+    upstream order_service {
+        server localhost:3003;
+    }
+
+    upstream payment_service {
+        server localhost:3004;
+    }
+
+    upstream notification_service {
+        server localhost:3005;
+    }
+
+    upstream admin_config_service {
+        server localhost:3006;
+    }
+
+    upstream reviews_service {
+        server localhost:3007;
+    }
+
+    upstream currency_service {
+        server localhost:3008;
+    }
+
+    upstream language_service {
+        server localhost:3009;
+    }
+
+    upstream loyalty_service {
+        server localhost:3010;
+    }
+
+    upstream ai_service {
+        server localhost:8000;
+    }
+
+    upstream admin_seller_service {
+        server localhost:3006;
+    }
+
+    upstream frontend {
+        server localhost:3000;
+    }
+
+    # Redirect HTTP to HTTPS
+    server {
+        listen 80;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org api.easyshop.echelonxventures.org admin.easyshop.echelonxventures.org;
+        return 301 https://$server_name$request_uri;
+    }
+
+    # Main website
+    server {
+        listen 443 ssl http2;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org;
+
+        # SSL configuration (update with your actual certificate paths)
+        ssl_certificate /etc/ssl/certs/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/ssl/certs/easyshop.echelonxventures.org/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
+        ssl_prefer_server_ciphers off;
+        ssl_session_cache shared:SSL:10m;
+        ssl_session_timeout 10m;
+
+        # Security headers
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+
+        # Main location - serves the frontend
+        location / {
+            # In a real setup, this would proxy to your frontend hosted on Hostinger
+            # For this configuration, we'll assume it's served from a local directory
+            root /var/www/html;
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Static assets with caching
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff|woff2|ttf|eot)$ {
+            root /var/www/html;
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+            add_header Access-Control-Allow-Origin *;
+        }
+
+        # API routes (to be redirected to API subdomain in production)
+        location /api/ {
+            return 301 https://api.easyshop.echelonxventures.org$request_uri;
+        }
+    }
+
+    # API Server
+    server {
+        listen 443 ssl http2;
+        server_name api.easyshop.echelonxventures.org;
+
+        # SSL configuration
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
+        ssl_prefer_server_ciphers off;
+        ssl_session_cache shared:SSL:10m;
+        ssl_session_timeout 10m;
+
+        # Security headers
+        add_header X-Frame-Options DENY always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+
+        # Enable CORS for all API endpoints
+        add_header Access-Control-Allow-Origin *;
+        add_header Access-Control-Allow-Methods 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
+        add_header Access-Control-Allow-Headers 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization';
+
+        # Handle preflight requests
+        if ($request_method = 'OPTIONS') {
+            add_header Access-Control-Allow-Origin *;
+            add_header Access-Control-Allow-Methods 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
+            add_header Access-Control-Allow-Headers 'DNT,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization';
+            add_header Access-Control-Max-Age 1728000;
+            add_header Content-Type text/plain;
+            add_header Content-Length 0;
+            return 204;
+        }
+
+        # API routes - proxy to respective backend services
+        location /user {
+            proxy_pass http://user_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /product {
+            proxy_pass http://product_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /order {
+            proxy_pass http://order_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /payment {
+            proxy_pass http://payment_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /notification {
+            proxy_pass http://notification_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /config {
+            proxy_pass http://admin_config_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /reviews {
+            proxy_pass http://reviews_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /currency {
+            proxy_pass http://currency_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /language {
+            proxy_pass http://language_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /loyalty {
+            proxy_pass http://loyalty_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /ai {
+            proxy_pass http://ai_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        location /admin {
+            proxy_pass http://admin_seller_service;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+
+        # Health check endpoints
+        location /health {
+            access_log off;
+            return 200 '{"status": "healthy", "service": "API Gateway", "timestamp": "'$(date -Iseconds)'"}\n';
+            add_header Content-Type application/json;
+        }
+
+        location /user/health {
+            proxy_pass http://user_service/health;
+        }
+
+        location /product/health {
+            proxy_pass http://product_service/health;
+        }
+
+        location /order/health {
+            proxy_pass http://order_service/health;
+        }
+
+        location /payment/health {
+            proxy_pass http://payment_service/health;
+        }
+
+        location /notification/health {
+            proxy_pass http://notification_service/health;
+        }
+
+        location /config/health {
+            proxy_pass http://admin_config_service/health;
+        }
+
+        location /reviews/health {
+            proxy_pass http://reviews_service/health;
+        }
+
+        location /currency/health {
+            proxy_pass http://currency_service/health;
+        }
+
+        location /language/health {
+            proxy_pass http://language_service/health;
+        }
+
+        location /loyalty/health {
+            proxy_pass http://loyalty_service/health;
+        }
+
+        location /ai/health {
+            proxy_pass http://ai_service/health;
+        }
+
+        location /admin/health {
+            proxy_pass http://admin_seller_service/health;
+        }
+    }
+
+    # Admin Portal
+    server {
+        listen 443 ssl http2;
+        server_name admin.easyshop.echelonxventures.org;
+
+        # SSL configuration
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
+        ssl_prefer_server_ciphers off;
+        ssl_session_cache shared:SSL:10m;
+        ssl_session_timeout 10m;
+
+        # Security headers
+        add_header X-Frame-Options DENY always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+
+        # Serve admin frontend
+        location / {
+            root /var/www/admin;  # Path to admin frontend files
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Static assets for admin
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|woff|woff2|ttf|eot)$ {
+            root /var/www/admin;
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+    }
+}

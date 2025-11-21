@@ -1,0 +1,377 @@
+version: '3.8'
+
+services:
+  # For local development only - Production will use external OCI MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: easyshop_mysql_dev
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: ecommerce_platform
+      MYSQL_USER: ecommerce_user
+      MYSQL_PASSWORD: securepassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./database/schema/create-database.sql:/docker-entrypoint-initdb.d/1-schema.sql
+      - ./database/seeds/sample-data.sql:/docker-entrypoint-initdb.d/2-seed.sql
+    command: --default-authentication-plugin=mysql_native_password
+    profiles: ["dev"]  # Only for development, not for production deployment
+
+  redis:
+    image: redis:alpine
+    container_name: easyshop_redis_dev
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data_dev:/data
+    profiles: ["dev"]  # Only for development
+
+  # User Service
+  user-service:
+    build:
+      context: ./backend/user-service
+      dockerfile: Dockerfile
+    container_name: easyshop_user_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - FACEBOOK_APP_ID=${FACEBOOK_APP_ID}
+      - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET}
+    ports:
+      - "3001:3001"
+    # Depends on MySQL in dev mode only - in production, DB_HOST refers to external OCI MySQL
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Product Service
+  product-service:
+    build:
+      context: ./backend/product-service
+      dockerfile: Dockerfile
+    container_name: easyshop_product_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+    ports:
+      - "3002:3002"
+    depends_on:
+      - mysql  # Remove this for production deployment
+      - redis  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Order Service
+  order-service:
+    build:
+      context: ./backend/order-service
+      dockerfile: Dockerfile
+    container_name: easyshop_order_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+    ports:
+      - "3003:3003"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Payment Service
+  payment-service:
+    build:
+      context: ./backend/payment-service
+      dockerfile: Dockerfile
+    container_name: easyshop_payment_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - PAYPAL_CLIENT_ID=${PAYPAL_CLIENT_ID}
+      - PAYPAL_SECRET=${PAYPAL_SECRET}
+    ports:
+      - "3004:3004"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Notification Service
+  notification-service:
+    build:
+      context: ./backend/notification-service
+      dockerfile: Dockerfile
+    container_name: easyshop_notification_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+      - EMAIL_HOST=${EMAIL_HOST:-smtp.hostinger.com}
+      - EMAIL_PORT=${EMAIL_PORT:-587}
+      - EMAIL_USER=${EMAIL_USER:-support@easyshop.echelonxventures.org}
+      - EMAIL_PASS=${EMAIL_PASS}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+    ports:
+      - "3005:3005"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Admin Configuration Service  
+  admin-config-service:
+    build:
+      context: ./backend/admin-config-service
+      dockerfile: Dockerfile
+    container_name: easyshop_admin_config_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+    ports:
+      - "3006:3006"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Reviews Service
+  reviews-service:
+    build:
+      context: ./backend/reviews-service
+      dockerfile: Dockerfile
+    container_name: easyshop_reviews_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+    ports:
+      - "3007:3007"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Currency & Localization Service
+  currency-service:
+    build:
+      context: ./backend/currency-service
+      dockerfile: Dockerfile
+    container_name: easyshop_currency_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+    ports:
+      - "3008:3008"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Language Service
+  language-service:
+    build:
+      context: ./backend/language-service
+      dockerfile: Dockerfile
+    container_name: easyshop_language_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+    ports:
+      - "3009:3009"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Loyalty Service
+  loyalty-service:
+    build:
+      context: ./backend/loyalty-service
+      dockerfile: Dockerfile
+    container_name: easyshop_loyalty_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+    ports:
+      - "3010:3010"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # Admin/Seller Service
+  admin-seller-service:
+    build:
+      context: ./backend/admin-seller-service
+      dockerfile: Dockerfile
+    container_name: easyshop_admin_seller_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey_for_easyshop_echelonxventures_org}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+    ports:
+      - "3011:3006"
+    depends_on:
+      - mysql  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+  # AI/ML Service
+  ai-service:
+    build:
+      context: ./backend/ai-service
+      dockerfile: Dockerfile
+    container_name: easyshop_ai_service
+    restart: always
+    environment:
+      - DB_HOST=${DB_HOST:-mysql}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-ecommerce_user}
+      - DB_PASSWORD=${DB_PASSWORD:-securepassword}
+      - DB_NAME=${DB_NAME:-ecommerce_platform}
+      - NODE_ENV=${NODE_ENV:-production}
+      - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
+      - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mysql  # Remove this for production deployment
+      - redis  # Remove this for production deployment
+    networks:
+      - easyshop-network
+    profiles: ["dev"]
+
+volumes:
+  mysql_data_dev:
+  redis_data_dev:
+
+networks:
+  easyshop-network:
+    driver: bridge
+
+# NOTICE FOR PRODUCTION DEPLOYMENT ON OCI ALWAYS FREE + HOSTINGER:
+# For production deployment on Oracle Cloud Infrastructure (Always Free Tier) 
+# with frontend on Hostinger and domain easyshop.echelonxventures.org:
+#
+# 1. DO NOT use this docker-compose file for production
+# 2. Instead, deploy each service directly using PM2:
+#    - Install Node.js/Python directly on the OCI instance
+#    - Set environment variables with actual OCI MySQL endpoint
+#    - Start each service individually with PM2
+#    - Configure Nginx directly on the instance
+#    - Obtain SSL certificates using Certbot
+#    - Host frontend separately on Hostinger
+#
+# 3. The production configuration would use:
+#    - External OCI MySQL database (Always Free eligible)
+#    - No Docker containers (Direct node/python execution)
+#    - Direct PM2 process management
+#    - Direct Nginx configuration

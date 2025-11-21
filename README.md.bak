@@ -1,0 +1,291 @@
+# EasyShop - AI-Powered E-Commerce Platform
+
+## 🌐 Live Demo
+**Website**: [https://easyshop.echelonxventures.org](https://easyshop.echelonxventures.org)  
+**API**: [https://api.easyshop.echelonxventures.org](https://api.easyshop.echelonxventures.org)
+
+## 🚀 Overview
+
+EasyShop is a comprehensive, futuristic, scalable, AI-powered e-commerce platform with the domain easyshop.echelonxventures.org. The platform incorporates advanced analytics, personalization, and automation capabilities to provide an exceptional shopping experience.
+
+Deployed on Oracle Cloud Infrastructure (Always Free Tier) with frontend hosted on Hostinger.
+
+## ✨ Key Features
+
+### 🤖 **AI-Powered Features**
+- Machine learning algorithms for personalized product suggestions
+- Dynamic pricing engine based on market demand
+- AI chatbot for customer support
+- Predictive analytics for sales forecasting
+
+### 🛒 **E-Commerce Features**
+- Complete product management system
+- Advanced search and filtering
+- Shopping cart and wish list
+- Order tracking and management
+- Multiple payment gateway support
+
+### 🌍 **Internationalization**
+- Multi-country support with localization
+- Multi-currency conversion
+- Tax calculation by region
+- Shipping options by location
+- 15+ language support
+
+### 👥 **User Management**
+- Customer, seller, admin, and support agent roles
+- Social media login (Google, Facebook, Twitter)
+- Profile management and preferences
+- Address book management
+
+### 💰 **Financial Features**
+- Loyalty points and rewards system
+- Coupon and discount management
+- Tax calculation by location
+- Multiple payment methods
+
+### 📊 **Analytics & Insights**
+- Real-time sales dashboard
+- Customer behavior analytics
+- Inventory management
+- Performance metrics
+
+## 🏗️ Architecture
+
+The platform follows a microservices architecture deployed across Oracle Cloud Infrastructure:
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                           CLIENT LAYER                                │
+│                        (Hostinger Hosting)                            │
+├─────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌────────────────┐ │
+│  │   Web PWA   │  │  Mobile App │  │   Seller    │  │     Admin      │ │
+│  │   (React)   │  │  (Flutter)  │  │   Portal    │  │    Portal      │ │
+│  └─────────────┘  └─────────────┘  └─────────────┘  └────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────┘
+                                   │
+                                   ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                        BACKEND SERVICES (OCI)                           │
+│                      (Always Free Tier Compatible)                      │
+├─────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌────────────────┐ │
+│  │   User      │  │  Product    │  │   Order     │  │   Payment      │ │
+│  │  Service    │  │  Service    │  │  Service    │  │   Service      │ │
+│  └─────────────┘  └─────────────┘  └─────────────┘  └────────────────┘ │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                     │
+│  │  Notification│  │   AI/ML     │  │  Admin/Seller│                     │
+│  │   Service   │  │   Service   │  │   Service   │                     │
+│  └─────────────┘  └─────────────┘  └─────────────┘                     │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                     │
+│  │   Reviews   │  │   Currency  │  │   Language  │                     │
+│  │  Service    │  │   Service   │  │   Service   │                     │
+│  └─────────────┘  └─────────────┘  └─────────────┘                     │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                     │
+│  │   Loyalty   │  │   Config    │  │   Other     │                     │
+│  │  Service    │  │   Service   │  │   Services  │                     │
+│  └─────────────┘  └─────────────┘  └─────────────┘                     │
+└─────────────────────────────────────────────────────────────────────────┘
+                                   │
+          ┌────────────────────────┼────────────────────────┐
+          │                        │                        │
+          ▼                        ▼                        ▼
+┌─────────────────┐  ┌─────────────────────────┐  ┌─────────────────┐
+│                 │  │                         │  │                 │
+│   DATABASE      │  │         CACHE           │  │   FILE STORAGE  │
+│   (MySQL)       │  │        (Redis)          │  │    (OCI/OSS)    │
+│                 │  │                         │  │                 │
+└─────────────────┘  └─────────────────────────┘  └─────────────────┘
+```
+
+## 🛠️ Technology Stack
+
+### Backend
+- **Languages**: Node.js (Express.js), Python (FastAPI)
+- **Database**: MySQL (OCI Always Free)
+- **Cache**: Redis (optional for Always Free)
+- **Message Queue**: RabbitMQ/Kafka
+- **AI/ML**: TensorFlow, PyTorch, Scikit-learn
+
+### Frontend
+- **Web**: React.js, Next.js, TypeScript
+- **Mobile**: Flutter, Dart
+- **UI Framework**: Material-UI, React Native Paper
+
+### Infrastructure
+- **Cloud**: Oracle Cloud Infrastructure (Always Free Tier)
+- **OS**: Oracle Linux 8
+- **Runtime**: Node.js 18+, Python 3.8+
+- **Proxy**: Nginx
+- **Monitoring**: Prometheus, Grafana
+
+## 🚀 Quick Start - Local Development
+
+### Prerequisites
+- Node.js 18+
+- Python 3.8+
+- MySQL 8.0+
+- Git
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/your-username/easyshop.git
+cd easyshop
+```
+
+### 2. Set Up Backend Services
+
+For each service (user-service, product-service, etc.):
+```bash
+cd backend/<service-name>
+npm install  # for Node.js services
+# or
+pip3 install -r requirements.txt  # for Python services
+```
+
+### 3. Configure Environment Variables
+
+Create a .env file with your configuration:
+
+```env
+# Database Configuration
+DB_HOST=localhost
+DB_USER=ecommerce_user
+DB_PASSWORD=your_secure_password
+DB_NAME=ecommerce_platform
+
+# JWT Configuration
+JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventures_org
+
+# Server Configuration
+NODE_ENV=development
+PORT=3001
+
+# API Base URLs
+API_BASE_URL=http://localhost:3001
+FRONTEND_URL=http://localhost:3000
+
+# Social Login (Update with your actual credentials)
+GOOGLE_CLIENT_ID=your_google_client_id_for_easyshop
+GOOGLE_CLIENT_SECRET=your_google_client_secret_for_easyshop
+FACEBOOK_APP_ID=your_facebook_app_id_for_easyshop
+FACEBOOK_APP_SECRET=your_facebook_app_secret_for_easyshop
+
+# Payment Gateway (Update with your actual credentials)
+STRIPE_PUBLISHABLE_KEY=pk_test_...
+STRIPE_SECRET_KEY=sk_test_...
+```
+
+### 4. Set Up Database
+
+First, create the database:
+
+```sql
+-- Create database
+CREATE DATABASE ecommerce_platform
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+-- Create user
+CREATE USER 'ecommerce_user'@'%' IDENTIFIED BY 'your_secure_password';
+GRANT ALL PRIVILEGES ON ecommerce_platform.* TO 'ecommerce_user'@'%';
+FLUSH PRIVILEGES;
+```
+
+Then import the schema:
+
+```bash
+mysql -u root -p ecommerce_platform < database/schema/create-database.sql
+mysql -u root -p ecommerce_platform < database/seeds/sample-data.sql
+```
+
+### 5. Start Backend Services
+
+Using PM2 (recommended):
+
+```bash
+# Install PM2 globally
+npm install -g pm2
+
+# Start all services
+cd /path/to/your/project
+pm2 start ecosystem.config.js
+```
+
+Or start each service individually:
+
+```bash
+# In separate terminal windows
+cd backend/user-service && npm start
+cd backend/product-service && npm start
+cd backend/order-service && npm start
+cd backend/payment-service && npm start
+# ... and so on for all services
+```
+
+### 6. Start Frontend
+
+```bash
+cd frontend/web
+npm install
+npm start
+```
+
+## 🌐 Production Deployment (OCI + Hostinger)
+
+### 1. Domain Configuration
+Point your domain `easyshop.echelonxventures.org` to your OCI instance IP address:
+
+1. In Hostinger DNS management:
+   - A record: `easyshop.echelonxventures.org` → `[OCI_PUBLIC_IP]`
+   - A record: `api.easyshop.echelonxventures.org` → `[OCI_PUBLIC_IP]`
+   - A record: `www.easyshop.echelonxventures.org` → `[OCI_PUBLIC_IP]`
+
+### 2. OCI Instance Setup
+
+1. Create Oracle Cloud instance (Always Free Tier eligible: VM.Standard.E4.Flex, 1 OCPU, 1GB RAM)
+2. Configure security lists for ports: 22, 80, 443, 3001-3010, 8000
+3. SSH to your instance: `ssh -i your-key opc@[OCI_PUBLIC_IP]`
+
+4. Install dependencies:
+```bash
+sudo yum update -y
+curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
+sudo yum install -y nodejs python3 python3-pip git nginx certbot python3-certbot-nginx
+npm install -g pm2
+```
+
+### 3. Database Setup on OCI
+
+Create your MySQL database on OCI Always Free and import the schema as described above.
+
+### 4. Deploy Backend Services
+
+```bash
+cd /home/opc
+git clone https://github.com/your-username/easyshop.git
+cd easyshop
+
+# Install all service dependencies
+for service_dir in backend/*/; do
+  if [ -f "$service_dir/package.json" ]; then
+    cd "$service_dir"
+    npm install --only=production
+    cd /home/opc/easyshop
+  elif [ -f "$service_dir/requirements.txt" ]; then
+    cd "$service_dir"
+    pip3 install -r requirements.txt
+    cd /home/opc/easyshop
+  fi
+done
+
+# Create environment file
+cat > /home/opc/.env << EOF
+DB_HOST=your-oci-mysql-endpoint.oraclecloudapps.com
+DB_USER=ecommerce_user
+DB_PASSWORD=your_secure_password
+DB_NAME=ecommerce_platform
+JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventures_org_production
+NODE_ENV=production
+EOF

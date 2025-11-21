@@ -1,0 +1,526 @@
+# EasyShop Deployment Guide - OCI Always Free + Hostinger
+
+## Overview
+
+This guide explains how to deploy the EasyShop AI-powered E-Commerce Platform using Oracle Cloud Infrastructure (Always Free Tier), MySQL Always Free, and Hostinger for domain hosting.
+
+## Architecture Overview
+
+```
+┌───────────────────────────────────────────────────────────────────────┐
+│                        HOSTINGER (Frontend)                          │
+│                    (easyshop.echelonxventures.org)                   │
+├───────────────────────────────────────────────────────────────────────┤
+│  Static web files (React build)                                     │
+│  SSL Certificate                                                    │
+│  CDN Distribution                                                   │
+└───────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌───────────────────────────────────────────────────────────────────────┐
+│                      OCI Always Free (Backend)                       │
+│                     (api.easyshop.echelonxventures.org)              │
+├───────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐    │
+│  │  Nginx          │  │  Backend        │  │  MySQL         │    │
+│  │  Reverse Proxy  │  │  Services       │  │  Database      │    │
+│  │  (Port 80/443) │  │  (3001-3010,    │  │  (3306)       │    │
+│  │                 │  │   8000)         │  │               │    │
+│  └─────────────────┘  └─────────────────┘  └─────────────────┘    │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+## Prerequisites
+
+### Oracle Cloud Infrastructure (Always Free Tier)
+- Oracle Cloud Account with Always Free Eligible resources activated
+- VM.Standard.E4.Flex (1 OCPU, 1 GB memory) - Always Free eligible compute instance
+- 200 GB Block Volume - Always Free eligible storage
+- Bandwidth: 10 TB/month included
+
+### MySQL Database (Always Free on OCI)
+- Autonomous MySQL Database (2 CPU cores, 1 GB RAM, 20 GB storage) - Always Free eligible
+- Or MySQL Database Service with Always Free configuration
+
+### Domain & Hosting
+- Domain: easyshop.echelonxventures.org (registered with Hostinger)
+- Hostinger hosting plan with cPanel access
+
+## Step 1: Setting up Oracle Cloud Infrastructure
+
+### 1.1 Create OCI Compute Instance (Always Free Tier)
+
+1. Log into Oracle Cloud Console
+2. Navigate to "Compute" > "Instances"
+3. Click "Create Instance"
+4. Configure with:
+   - Name: "easyshop-instance"
+   - Placement: Choose any availability domain
+   - Image: Oracle Linux 8.x (Always Free eligible)
+   - Shape: VM.Standard.E4.Flex (1 OCPU, 1 GB memory) - Ensure "Always Free" is selected
+   - Networking: Create new VCN or use existing (make sure to select Always Free eligible option)
+   - Add SSH public key
+5. Create the instance
+
+### 1.2 Configure Security Lists
+
+After creating the instance, configure security lists to allow required ports:
+
+```
+Ingress Rules:
+- Port 22 (SSH) - for your IP only
+- Port 80 (HTTP) - 0.0.0.0/0
+- Port 443 (HTTPS) - 0.0.0.0/0
+- Ports 3001-3010 (Backend services) - 0.0.0.0/0
+- Port 8000 (AI service) - 0.0.0.0/0
+```
+
+### 1.3 Connect to Your Instance
+
+```bash
+ssh -i path/to/your/private/key opc@YOUR_INSTANCE_PUBLIC_IP
+```
+
+### 1.4 Update System and Install Dependencies
+
+```bash
+# Update system packages
+sudo yum update -y
+
+# Install Node.js 18.x
+curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
+sudo yum install -y nodejs
+
+# Install Python 3.8+ and pip
+sudo yum install -y python3 python3-pip
+
+# Install Git
+sudo yum install -y git
+
+# Install PM2 for process management
+npm install -g pm2
+
+# Install Nginx
+sudo yum install -y nginx
+
+# Install MySQL client
+sudo yum install -y mysql
+
+# Install Certbot for SSL certificates
+sudo yum install -y certbot python3-certbot-nginx
+```
+
+## Step 2: Setting up MySQL Database on OCI (Always Free)
+
+### 2.1 Create Autonomous MySQL Database (Alternative to standard MySQL)
+
+1. In Oracle Cloud Console, go to "Autonomous MySQL Database"
+2. Click "Create Autonomous MySQL Database"
+3. Configure:
+   - Display name: "easyshop-db"
+   - Database name: "easyshopdb"
+   - Workload type: "Transaction Processing"
+   - Deployment type: "Shared Infrastructure"
+   - OCPU count: 1 (Always Free eligible)
+   - Storage: 20 GB (Always Free eligible)
+   - Password: Set a strong password
+4. Create database (takes a few minutes)
+
+### 2.2 Alternative: Standard MySQL Setup
+
+If you prefer standard MySQL on a compute instance:
+
+1. On your compute instance, install MySQL server:
+```bash
+sudo yum install -y @mysql
+sudo mysql_secure_installation
+```
+
+2. Start MySQL service:
+```bash
+sudo systemctl start mysqld
+sudo systemctl enable mysqld
+```
+
+## Step 3: Cloning and Setting Up the Project
+
+### 3.1 Clone the Repository
+
+```bash
+cd /home/opc
+git clone https://github.com/your-username/easyshop.git
+cd easyshop
+```
+
+### 3.2 Install Backend Services
+
+For each backend service, install dependencies:
+
+```bash
+# Navigate to each service directory and install
+cd /home/opc/easyshop/backend/user-service && npm install
+cd /home/opc/easyshop/backend/product-service && npm install
+cd /home/opc/easyshop/backend/order-service && npm install
+cd /home/opc/easyshop/backend/payment-service && npm install
+cd /home/opc/easyshop/backend/notification-service && npm install
+cd /home/opc/easyshop/backend/admin-config-service && npm install
+cd /home/opc/easyshop/backend/reviews-service && npm install
+cd /home/opc/easyshop/backend/currency-service && npm install
+cd /home/opc/easyshop/backend/language-service && npm install
+cd /home/opc/easyshop/backend/loyalty-service && npm install
+cd /home/opc/easyshop/backend/ai-service && pip3 install -r requirements.txt
+cd /home/opc/easyshop/backend/admin-seller-service && npm install
+```
+
+### 3.3 Set up Environment Variables
+
+Create a global environment file:
+
+```bash
+# Create .env file
+cat > /home/opc/.env << EOF
+# Database Configuration
+DB_HOST=YOUR_MYSQL_ENDPOINT
+DB_USER=ecommerce_user
+DB_PASSWORD=your_secure_password
+DB_NAME=ecommerce_platform
+
+# JWT Configuration
+JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment
+
+# Environment
+NODE_ENV=production
+
+# Social Login (Production Keys)
+GOOGLE_CLIENT_ID=your_production_google_client_id
+GOOGLE_CLIENT_SECRET=your_production_google_client_secret
+FACEBOOK_APP_ID=your_production_facebook_app_id
+FACEBOOK_APP_SECRET=your_production_facebook_app_secret
+
+# Payment Gateway (Production Keys)
+STRIPE_PUBLISHABLE_KEY=pk_live_...
+STRIPE_SECRET_KEY=sk_live_...
+
+# Email Configuration
+EMAIL_USER=smtp@easyshop.echelonxventures.org
+EMAIL_PASS=your_smtp_password
+EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventures.org>"
+
+# Frontend URLs
+FRONTEND_URL=https://easyshop.echelonxventures.org
+API_BASE_URL=https://api.easyshop.echelonxventures.org
+EOF
+```
+
+### 3.4 Import Database Schema
+
+```bash
+# First, you'll need to create the database and import the schema
+mysql -h YOUR_MYSQL_ENDPOINT -u admin -p
+
+# In MySQL:
+CREATE DATABASE ecommerce_platform;
+CREATE USER 'ecommerce_user'@'%' IDENTIFIED BY 'your_secure_password';
+GRANT ALL PRIVILEGES ON ecommerce_platform.* TO 'ecommerce_user'@'%';
+FLUSH PRIVILEGES;
+EXIT;
+
+# Import schema and sample data
+mysql -h YOUR_MYSQL_ENDPOINT -u ecommerce_user -p ecommerce_platform < /home/opc/easyshop/database/schema/create-database.sql
+mysql -h YOUR_MYSQL_ENDPOINT -u ecommerce_user -p ecommerce_platform < /home/opc/easyshop/database/seeds/sample-data.sql
+```
+
+## Step 4: Configure Services with Domain
+
+### 4.1 Create Service Configuration Files
+
+Create a PM2 ecosystem file for all services:
+
+```bash
+cat > /home/opc/ecosystem.config.js << EOF
+module.exports = {
+  apps: [
+    {
+      name: 'user-service',
+      script: './server.js',
+      cwd: './easyshop/backend/user-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3001,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/user-service-error.log',
+      out_file: './logs/user-service-out.log',
+      log_file: './logs/user-service-combined.log',
+      time: true,
+      max_memory_restart: '200M'
+    },
+    {
+      name: 'product-service',
+      script: './server.js',
+      cwd: './easyshop/backend/product-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3002,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/product-service-error.log',
+      out_file: './logs/product-service-out.log',
+      log_file: './logs/product-service-combined.log',
+      time: true,
+      max_memory_restart: '200M'
+    },
+    {
+      name: 'order-service',
+      script: './server.js',
+      cwd: './easyshop/backend/order-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3003,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/order-service-error.log',
+      out_file: './logs/order-service-out.log',
+      log_file: './logs/order-service-combined.log',
+      time: true,
+      max_memory_restart: '200M'
+    },
+    {
+      name: 'payment-service',
+      script: './server.js',
+      cwd: './easyshop/backend/payment-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3004,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org',
+        STRIPE_PUBLISHABLE_KEY: 'pk_live_...',
+        STRIPE_SECRET_KEY: 'sk_live_...'
+      },
+      error_file: './logs/payment-service-error.log',
+      out_file: './logs/payment-service-out.log',
+      log_file: './logs/payment-service-combined.log',
+      time: true,
+      max_memory_restart: '200M'
+    },
+    {
+      name: 'notification-service',
+      script: './server.js',
+      cwd: './easyshop/backend/notification-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3005,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/notification-service-error.log',
+      out_file: './logs/notification-service-out.log',
+      log_file: './logs/notification-service-combined.log',
+      time: true,
+      max_memory_restart: '150M'
+    },
+    {
+      name: 'admin-config-service',
+      script: './server.js',
+      cwd: './easyshop/backend/admin-config-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3006,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/admin-config-service-error.log',
+      out_file: './logs/admin-config-service-out.log',
+      log_file: './logs/admin-config-service-combined.log',
+      time: true,
+      max_memory_restart: '150M'
+    },
+    {
+      name: 'reviews-service',
+      script: './server.js',
+      cwd: './easyshop/backend/reviews-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3007,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/reviews-service-error.log',
+      out_file: './logs/reviews-service-out.log',
+      log_file: './logs/reviews-service-combined.log',
+      time: true,
+      max_memory_restart: '150M'
+    },
+    {
+      name: 'currency-service',
+      script: './server.js',
+      cwd: './easyshop/backend/currency-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3008,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/currency-service-error.log',
+      out_file: './logs/currency-service-out.log',
+      log_file: './logs/currency-service-combined.log',
+      time: true,
+      max_memory_restart: '150M'
+    },
+    {
+      name: 'language-service',
+      script: './server.js',
+      cwd: './easyshop/backend/language-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3009,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/language-service-error.log',
+      out_file: './logs/language-service-out.log',
+      log_file: './logs/language-service-combined.log',
+      time: true,
+      max_memory_restart: '150M'
+    },
+    {
+      name: 'loyalty-service',
+      script: './server.js',
+      cwd: './easyshop/backend/loyalty-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3010,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/loyalty-service-error.log',
+      out_file: './logs/loyalty-service-out.log',
+      log_file: './logs/loyalty-service-combined.log',
+      time: true,
+      max_memory_restart: '150M'
+    },
+    {
+      name: 'ai-service',
+      script: './app.py',
+      cwd: './easyshop/backend/ai-service',
+      interpreter: 'python3',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 8000,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/ai-service-error.log',
+      out_file: './logs/ai-service-out.log',
+      log_file: './logs/ai-service-combined.log',
+      time: true,
+      max_memory_restart: '400M'
+    },
+    {
+      name: 'admin-seller-service',
+      script: './server.js',
+      cwd: './easyshop/backend/admin-seller-service',
+      instances: 1,
+      exec_mode: 'fork',
+      env: {
+        NODE_ENV: 'production',
+        PORT: 3006,
+        DB_HOST: 'YOUR_MYSQL_ENDPOINT',
+        DB_USER: 'ecommerce_user',
+        DB_PASSWORD: 'your_secure_password',
+        DB_NAME: 'ecommerce_platform',
+        JWT_SECRET: 'supersecretjwtkey_for_easyshop_echelonxventure_org_production_environment',
+        FRONTEND_URL: 'https://easyshop.echelonxventures.org',
+        API_BASE_URL: 'https://api.easyshop.echelonxventures.org'
+      },
+      error_file: './logs/admin-seller-service-error.log',
+      out_file: './logs/admin-seller-service-out.log',
+      log_file: './logs/admin-seller-service-combined.log',
+      time: true,
+      max_memory_restart: '200M'
+    }
+  ]
+};
+EOF
+
+# Create logs directory
+mkdir -p /home/opc/logs

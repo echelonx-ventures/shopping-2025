@@ -1,0 +1,583 @@
+# Enhanced User Service with Social Media Login Integration
+# Built with Node.js, Express.js, and MySQL
+
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const mysql = require('mysql2/promise');
+const rateLimit = require('express-rate-limit');
+const passport = require('passport');
+const GoogleStrategy = require('passport-google-oauth20').Strategy;
+const FacebookStrategy = require('passport-facebook').Strategy;
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+// Middleware
+app.use(express.json());
+
+// Rate limiting
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100 // limit each IP to 100 requests per windowMs
+});
+app.use(limiter);
+
+// Database connection
+const db = mysql.createPool({
+  host: process.env.DB_HOST || 'localhost',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'ecommerce_platform',
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
+});
+
+// Passport configuration for social login
+passport.use(new GoogleStrategy({
+    clientID: process.env.GOOGLE_CLIENT_ID || 'your-google-client-id',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'your-google-client-secret',
+    callbackURL: "/auth/google/callback"
+  },
+  async (accessToken, refreshToken, profile, done) => {
+    try {
+      // Check if user already exists
+      const [existingUsers] = await db.execute(
+        'SELECT user_id, email, user_type FROM users WHERE email = ?',
+        [profile.emails[0].value]
+      );
+
+      if (existingUsers.length > 0) {
+        // User exists, return existing user
+        return done(null, existingUsers[0]);
+      } else {
+        // Create new user
+        const newUser = await db.execute(
+          'INSERT INTO users (email, first_name, last_name, user_type) VALUES (?, ?, ?, ?)',
+          [
+            profile.emails[0].value,
+            profile.name.givenName,
+            profile.name.familyName,
+            'customer'
+          ]
+        );
+
+        const [createdUser] = await db.execute(
+          'SELECT user_id, email, user_type FROM users WHERE user_id = ?',
+          [newUser.insertId]
+        );
+
+        return done(null, createdUser[0]);
+      }
+    } catch (error) {
+      return done(error, null);
+    }
+  }
+));
+
+passport.use(new FacebookStrategy({
+    clientID: process.env.FACEBOOK_APP_ID || 'your-facebook-app-id',
+    clientSecret: process.env.FACEBOOK_APP_SECRET || 'your-facebook-app-secret',
+    callbackURL: "/auth/facebook/callback",
+    profileFields: ['id', 'emails', 'name']
+  },
+  async (accessToken, refreshToken, profile, done) => {
+    try {
+      // Get email from profile (Facebook may not always provide it)
+      const email = profile.emails && profile.emails[0] ? profile.emails[0].value : `${profile.id}@facebook.com`;
+      
+      // Check if user already exists
+      const [existingUsers] = await db.execute(
+        'SELECT user_id, email, user_type FROM users WHERE email = ? OR (social_id = ? AND social_provider = "facebook")',
+        [email, profile.id]
+      );
+
+      if (existingUsers.length > 0) {
+        // User exists, return existing user
+        return done(null, existingUsers[0]);
+      } else {
+        // Create new user
+        const newUser = await db.execute(
+          'INSERT INTO users (email, first_name, last_name, user_type, social_id, social_provider) VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            email,
+            profile.name.givenName || profile.displayName || 'Facebook User',
+            profile.name.familyName || '',
+            'customer',
+            profile.id,
+            'facebook'
+          ]
+        );
+
+        const [createdUser] = await db.execute(
+          'SELECT user_id, email, user_type FROM users WHERE user_id = ?',
+          [newUser.insertId]
+        );
+
+        return done(null, createdUser[0]);
+      }
+    } catch (error) {
+      return done(error, null);
+    }
+  }
+));
+
+// Passport session setup
+passport.serializeUser((user, done) => {
+  done(null, user.user_id);
+});
+
+passport.deserializeUser(async (id, done) => {
+  try {
+    const [users] = await db.execute('SELECT user_id, email, user_type FROM users WHERE user_id = ?', [id]);
+    done(null, users[0]);
+  } catch (error) {
+    done(error, null);
+  }
+});
+
+// JWT middleware
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ message: 'Access token is required' });
+  }
+
+  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+    if (err) {
+      return res.status(403).json({ message: 'Invalid or expired token' });
+    }
+    req.user = user;
+    next();
+  });
+};
+
+// Helper function to hash password
+const hashPassword = async (password) => {
+  const saltRounds = 10;
+  return await bcrypt.hash(password, saltRounds);
+};
+
+// Helper function to compare passwords
+const comparePasswords = async (password, hash) => {
+  return await bcrypt.compare(password, hash);
+};
+
+// Routes
+
+// Register new user
+app.post('/register', async (req, res) => {
+  try {
+    const { email, password, first_name, last_name, phone, user_type, social_id, social_provider } = req.body;
+
+    // Validate input
+    if (!email || !password || !first_name || !last_name) {
+      return res.status(400).json({ message: 'Email, password, first name, and last name are required' });
+    }
+
+    // Check if user already exists
+    const [existingUsers] = await db.execute('SELECT user_id FROM users WHERE email = ?', [email]);
+    if (existingUsers.length > 0) {
+      return res.status(409).json({ message: 'User with this email already exists' });
+    }
+
+    // Hash password (unless it's a social registration)
+    let hashedPassword = null;
+    if (!social_id) {
+      hashedPassword = await hashPassword(password);
+    }
+
+    // Insert user into database
+    const [result] = await db.execute(
+      'INSERT INTO users (email, password_hash, first_name, last_name, phone, user_type, social_id, social_provider) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [email, hashedPassword, first_name, last_name, phone || null, user_type || 'customer', social_id || null, social_provider || null]
+    );
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { user_id: result.insertId, email, user_type: user_type || 'customer' },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    res.status(201).json({
+      message: 'User registered successfully',
+      user_id: result.insertId,
+      token
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// User login
+app.post('/login', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // Validate input
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password are required' });
+    }
+
+    // Find user by email
+    const [users] = await db.execute('SELECT user_id, email, password_hash, user_type, is_active FROM users WHERE email = ?', [email]);
+    
+    if (users.length === 0) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    const user = users[0];
+    
+    if (!user.is_active) {
+      return res.status(401).json({ message: 'Account is deactivated' });
+    }
+
+    // Check if user registered via social media
+    if (user.password_hash === null) {
+      return res.status(401).json({ message: 'Please login using your social account' });
+    }
+
+    // Compare passwords
+    const isPasswordValid = await comparePasswords(password, user.password_hash);
+    if (!isPasswordValid) {
+      return res.status(401).json({ message: 'Invalid credentials' });
+    }
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { user_id: user.user_id, email: user.email, user_type: user.user_type },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    res.json({
+      message: 'Login successful',
+      token,
+      user: {
+        user_id: user.user_id,
+        email: user.email,
+        user_type: user.user_type
+      }
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Social login via Google
+app.get('/auth/google',
+  passport.authenticate('google', { scope: ['profile', 'email'] })
+);
+
+app.get('/auth/google/callback',
+  passport.authenticate('google', { failureRedirect: '/login' }),
+  (req, res) => {
+    // Generate JWT token for social login
+    const token = jwt.sign(
+      { user_id: req.user.user_id, email: req.user.email, user_type: req.user.user_type },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    // In a real app, you would redirect to frontend with token
+    // For this API, we'll return JSON
+    res.json({
+      message: 'Google login successful',
+      token,
+      user: req.user
+    });
+  }
+);
+
+// Social login via Facebook
+app.get('/auth/facebook',
+  passport.authenticate('facebook', { scope: ['email'] })
+);
+
+app.get('/auth/facebook/callback',
+  passport.authenticate('facebook', { failureRedirect: '/login' }),
+  (req, res) => {
+    // Generate JWT token for social login
+    const token = jwt.sign(
+      { user_id: req.user.user_id, email: req.user.email, user_type: req.user.user_type },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    // In a real app, you would redirect to frontend with token
+    // For this API, we'll return JSON
+    res.json({
+      message: 'Facebook login successful',
+      token,
+      user: req.user
+    });
+  }
+);
+
+// OAuth2 login endpoint for mobile apps
+app.post('/oauth/login', async (req, res) => {
+  try {
+    const { provider, access_token, id_token } = req.body;
+
+    if (!provider || !access_token) {
+      return res.status(400).json({ message: 'Provider and access token are required' });
+    }
+
+    let userInfo;
+    
+    // In a real implementation, you would validate the token with the provider
+    // For this example, we'll mock the user info retrieval
+    if (provider === 'google') {
+      // In real implementation, call Google API to get user info
+      // const response = await fetch(`https://www.googleapis.com/oauth2/v2/userinfo?access_token=${access_token}`);
+      // userInfo = await response.json();
+      
+      // Mock user info
+      userInfo = {
+        id: 'mock_google_id',
+        email: 'mock_google_user@example.com',
+        given_name: 'Google',
+        family_name: 'User',
+        verified_email: true
+      };
+    } else if (provider === 'facebook') {
+      // In real implementation, call Facebook API to get user info
+      // const response = await fetch(`https://graph.facebook.com/me?access_token=${access_token}&fields=id,email,first_name,last_name`);
+      // userInfo = await response.json();
+      
+      // Mock user info
+      userInfo = {
+        id: 'mock_facebook_id',
+        email: 'mock_facebook_user@example.com',
+        first_name: 'Facebook',
+        last_name: 'User'
+      };
+    } else {
+      return res.status(400).json({ message: 'Unsupported provider' });
+    }
+
+    // Check if user already exists with this social ID
+    let [existingUsers] = await db.execute(
+      'SELECT user_id, email, user_type FROM users WHERE social_id = ? AND social_provider = ?',
+      [userInfo.id, provider]
+    );
+
+    if (existingUsers.length === 0) {
+      // Check if user exists with the same email
+      [existingUsers] = await db.execute(
+        'SELECT user_id, email, user_type FROM users WHERE email = ?',
+        [userInfo.email]
+      );
+
+      if (existingUsers.length > 0) {
+        // Link social account to existing email
+        await db.execute(
+          'UPDATE users SET social_id = ?, social_provider = ? WHERE email = ?',
+          [userInfo.id, provider, userInfo.email]
+        );
+
+        [existingUsers] = await db.execute(
+          'SELECT user_id, email, user_type FROM users WHERE email = ?',
+          [userInfo.email]
+        );
+      } else {
+        // Create new user
+        const result = await db.execute(
+          'INSERT INTO users (email, first_name, last_name, user_type, social_id, social_provider) VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            userInfo.email,
+            userInfo.given_name || userInfo.first_name,
+            userInfo.family_name || userInfo.last_name,
+            'customer',
+            userInfo.id,
+            provider
+          ]
+        );
+
+        [existingUsers] = await db.execute(
+          'SELECT user_id, email, user_type FROM users WHERE user_id = ?',
+          [result.insertId]
+        );
+      }
+    }
+
+    const user = existingUsers[0];
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { user_id: user.user_id, email: user.email, user_type: user.user_type },
+      process.env.JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    res.json({
+      message: `${provider} login successful`,
+      token,
+      user: {
+        user_id: user.user_id,
+        email: user.email,
+        user_type: user.user_type
+      }
+    });
+  } catch (error) {
+    console.error('OAuth login error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get user profile (protected route)
+app.get('/profile', authenticateToken, async (req, res) => {
+  try {
+    const [users] = await db.execute(
+      'SELECT user_id, email, first_name, last_name, phone, user_type, social_provider, created_at FROM users WHERE user_id = ?',
+      [req.user.user_id]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json(users[0]);
+  } catch (error) {
+    console.error('Get profile error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Update user profile (protected route)
+app.put('/profile', authenticateToken, async (req, res) => {
+  try {
+    const { first_name, last_name, phone } = req.body;
+
+    const [result] = await db.execute(
+      'UPDATE users SET first_name = ?, last_name = ?, phone = ? WHERE user_id = ?',
+      [first_name, last_name, phone, req.user.user_id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({ message: 'Profile updated successfully' });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get all users (admin only)
+app.get('/', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.user_type !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+    }
+
+    const [users] = await db.execute(
+      'SELECT user_id, email, first_name, last_name, phone, user_type, social_provider, is_active, created_at FROM users ORDER BY created_at DESC'
+    );
+
+    res.json(users);
+  } catch (error) {
+    console.error('Get users error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get user by ID (admin only)
+app.get('/:user_id', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.user_type !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+    }
+
+    const [users] = await db.execute(
+      'SELECT user_id, email, first_name, last_name, phone, user_type, social_provider, is_active, created_at FROM users WHERE user_id = ?',
+      [req.params.user_id]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json(users[0]);
+  } catch (error) {
+    console.error('Get user by ID error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Update user (admin only)
+app.put('/:user_id', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.user_type !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+    }
+
+    const { first_name, last_name, phone, user_type, is_active } = req.body;
+    const user_id = req.params.user_id;
+
+    const [result] = await db.execute(
+      'UPDATE users SET first_name = ?, last_name = ?, phone = ?, user_type = ?, is_active = ? WHERE user_id = ?',
+      [first_name, last_name, phone, user_type, is_active, user_id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({ message: 'User updated successfully' });
+  } catch (error) {
+    console.error('Update user error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Delete user (admin only)
+app.delete('/:user_id', authenticateToken, async (req, res) => {
+  try {
+    if (req.user.user_type !== 'admin') {
+      return res.status(403).json({ message: 'Access denied. Admin privileges required.' });
+    }
+
+    const [result] = await db.execute(
+      'UPDATE users SET is_active = FALSE WHERE user_id = ?',
+      [req.params.user_id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({ message: 'User deactivated successfully' });
+  } catch (error) {
+    console.error('Delete user error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', service: 'User Service', timestamp: new Date().toISOString() });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ message: 'Something went wrong!' });
+});
+
+// 404 handler
+app.use('*', (req, res) => {
+  res.status(404).json({ message: 'Route not found' });
+});
+
+app.listen(PORT, () => {
+  console.log(`User Service is running on port ${PORT}`);
+});

@@ -1,0 +1,365 @@
+OCI (Always Free) INFRASTRUCTURE SETUP - PRIVATE SUBNET CONFIGURATION
+
+TABLE OF CONTENTS
+
+1. Access VCN for Private Subnet Creation
+2. Create Private Subnet
+3. Configure Private Subnet Properties
+4. Configure Network Security for Private Subnet
+5. Setup NAT Gateway for Private Subnet Internet Access (Optional)
+6. Verify Private Subnet Configuration
+
+============================================================
+
+1. ACCESS VCN FOR PRIVATE SUBNET CREATION
+
+1.1 Sign in to Oracle Cloud Console
+- Click this → Go to https://cloud.oracle.com
+- Enter this → Your Oracle Cloud account email in the email field
+- Click this → Click "Next" button
+- Enter this → Your Oracle Cloud account password in the password field
+- Click this → Click "Sign In" button
+
+1.2 Navigate to Virtual Cloud Networks
+- Click this → Click the "Navigation Menu" icon (three horizontal lines) in the top-left corner
+- Click this → Click "Networking" in the main navigation menu
+- Click this → Click "Virtual Cloud Networks" from the submenu
+- Click this → You'll be on the VCN dashboard page
+
+1.3 Select Your VCN
+- Check this → Verify your VCN appears in the list (e.g., "EasyShop-VCN")
+- Click this → Click on the VCN name to access its configuration page
+- Verify this → Check that you're on the VCN details page
+- Check this → Verify VCN status shows as "Available"
+
+============================================================
+
+2. CREATE PRIVATE SUBNET
+
+2.1 Access Subnets Section
+- Click this → On the VCN page, locate and click "Subnets" in the left navigation panel
+- Click this → You'll be on the Subnets management page
+- Check this → Verify the page shows subnets for your specific VCN
+
+2.2 Initiate Private Subnet Creation
+- Click this → Click "Create Subnet" button at the top of the page
+- Wait this → Wait for the subnet creation form to appear
+- Verify this → Check that you're on the "Create Subnet" form
+
+2.3 Configure Basic Private Subnet Properties
+- Enter this → Name: "EasyShop-Private-Subnet" in the Name field
+- Select this → Subnet Type: "Regional" from the dropdown (select Regional for high availability)
+- Select this → Availability Domain: "No preference" from the dropdown (selects automatically across all ADs)
+- Enter this → IPv4 CIDR Block: "10.0.2.0/24" in the CIDR block field
+- Verify this → Confirm the CIDR block follows the format xxx.xxx.xxx.0/24
+- Check this → Verify the CIDR block is within your VCN's CIDR range (10.0.0.0/16 by default)
+- Check this → Verify this CIDR is different from your public subnet (10.0.1.0/24)
+
+2.4 Configure Route Table for Private Subnet
+- Click this → Click the dropdown for "Route Table" field
+- Select this → Route Table: "Default Route Table for [Your-VCN-Name]" from the dropdown
+- Verify this → Check that the route table is available
+- Note this → If you have a custom NAT Gateway route table, select that instead for private subnet
+
+2.5 Configure Security Lists for Private Subnet
+- Click this → Click the dropdown for "Security Lists" field
+- Select this → Security List: "Default Security List for [Your-VCN-Name]" from the dropdown
+- Verify this → Check that the security list is available
+- Note this → If you have custom security lists, select the appropriate one
+- Check this → Verify the security list has rules for internal access
+
+2.6 Set Private Subnet Properties
+- Select this → "Private Subnet" option (ensure the "Use a private subnet" option is selected)
+- Click this → Uncheck "Use a public subnet" option (if previously checked)
+- Verify this → Check that "Private Subnet" is selected
+- Note this → This restricts direct internet access for instances in this subnet
+
+2.7 Complete Private Subnet Creation
+- Click this → Click "Create Subnet" button at the bottom of the form
+- Wait this → Wait for subnet creation process (typically 1-2 minutes)
+- Verify this → Check that subnet status shows as "Available"
+- Note this → Note down the Private Subnet OCID for future reference
+
+============================================================
+
+3. CONFIGURE PRIVATE SUBNET PROPERTIES
+
+3.1 Access Private Subnet Details
+- Click this → Click on the Private Subnet name you just created ("EasyShop-Private-Subnet")
+- Verify this → Check that you're on the Private Subnet details page
+- Check this → Verify subnet name matches what you entered
+
+3.2 Verify Private Subnet Basic Properties
+- Check this → Verify Name: "EasyShop-Private-Subnet"
+- Check this → Verify Subnet Type: "Regional"
+- Check this → Verify CIDR Block: "10.0.2.0/24"
+- Check this → Verify VCN: The VCN you created (e.g., "EasyShop-VCN")
+- Check this → Verify Compartment: Correct compartment is selected
+- Check this → Verify State: "Available"
+- Check this → Verify it's marked as "Private Subnet" (no direct internet access)
+
+3.3 Verify Private Subnet Network Configuration
+- Check this → Verify Route Table is correctly assigned (should route via NAT Gateway for internet access)
+- Check this → Verify Security List is correctly assigned
+- Check this → Verify DHCP Options: Default DHCP options for VCN
+- Check this → Verify DNS Label: Auto-generated or as entered
+- Check this → Verify IPv6 CIDR Block: None (unless configured)
+
+3.4 Review Private Subnet Security Settings
+- Check this → Verify the subnet has access to the correct security list
+- Verify this → Confirm the security list allows necessary internal traffic
+- Check this → Verify the subnet does NOT have direct internet gateway access
+- Check this → Verify the subnet has access to NAT Gateway for indirect internet access (if needed)
+
+============================================================
+
+4. CONFIGURE NETWORK SECURITY FOR PRIVATE SUBNET
+
+4.1 Access Security List for Private Subnet
+- Click this → On the Private Subnet page, click "Security Lists" in the left navigation panel
+- Click this → Click on the security list assigned to your Private Subnet (typically "Default Security List...")
+- Click this → You'll be on the Security List configuration page
+
+4.2 Configure Ingress Rules for Private Subnet
+- Click this → Locate the "Ingress Security Rules" section
+- Click this → Click "Add Ingress Rules" button
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field (for internal VCN access)
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3306" in the destination port range field (MySQL)
+- Enter this → Description: "Allow MySQL from internal VCN" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.3 Add Internal HTTP Ingress Rule for Private Subnet
+- Click this → Click "Add Ingress Rules" button again
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "80" in the destination port range field (HTTP)
+- Enter this → Description: "Allow HTTP from internal VCN" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.4 Add Internal HTTPS Ingress Rule for Private Subnet
+- Click this → Click "Add Ingress Rules" button again
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "443" in the destination port range field (HTTPS)
+- Enter this → Description: "Allow HTTPS from internal VCN" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.5 Add Backend Service Ingress Rules for Private Subnet
+- Click this → Click "Add Ingress Rules" button for User Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3001" in the destination port range field
+- Enter this → Description: "User Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Product Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3002" in the destination port range field
+- Enter this → Description: "Product Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Order Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3003" in the destination port range field
+- Enter this → Description: "Order Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Payment Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3004" in the destination port range field
+- Enter this → Description: "Payment Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Notification Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3005" in the destination port range field
+- Enter this → Description: "Notification Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Admin Config Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3006" in the destination port range field
+- Enter this → Description: "Admin Config Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Reviews Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3007" in the destination port range field
+- Enter this → Description: "Reviews Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Currency Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3008" in the destination port range field
+- Enter this → Description: "Currency Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Language Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3009" in the destination port range field
+- Enter this → Description: "Language Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for Loyalty Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "3010" in the destination port range field
+- Enter this → Description: "Loyalty Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+- Click this → Click "Add Ingress Rules" button for AI Service
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "10.0.0.0/16" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "8000" in the destination port range field
+- Enter this → Description: "AI Service Access" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.6 Configure Egress Rules for Private Subnet
+- Click this → Locate the "Egress Security Rules" section
+- Click this → Click "Add Egress Rules" button
+- Enter this → Destination Type: "CIDR" in the destination type dropdown
+- Enter this → Destination CIDR: "10.0.0.0/16" in the destination CIDR field (for internal VCN access)
+- Select this → IP Protocol: "All Protocols" from the protocol dropdown
+- Enter this → Description: "Allow outbound traffic within VCN" in the description field
+- Click this → Click "Add Egress Rules" button
+
+- Click this → Click "Add Egress Rules" button again
+- Enter this → Destination Type: "Service" in the destination type dropdown 
+- Enter this → Service: "Object Storage" in the service field (for OCI Object Storage access)
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Description: "Allow Object Storage access" in the description field
+- Click this → Click "Add Egress Rules" button
+
+- Click this → Click "Add Egress Rules" button again (if NAT Gateway is configured)
+- Enter this → Destination Type: "CIDR" in the destination type dropdown
+- Enter this → Destination CIDR: "0.0.0.0/0" in the destination CIDR field (for internet access via NAT)
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Description: "Allow internet access via NAT Gateway" in the description field
+- Click this → Click "Add Egress Rules" button
+
+============================================================
+
+5. SETUP NAT GATEWAY FOR PRIVATE SUBNET INTERNET ACCESS (OPTIONAL)
+
+5.1 Create NAT Gateway (if Private Subnet needs internet access)
+- Click this → Click the "Navigation Menu" icon
+- Click this → Click "Networking" in the main navigation menu
+- Click this → Click "NAT Gateways" from the submenu
+- Click this → Click "Create NAT Gateway" button
+- Enter this → Name: "EasyShop-NAT-Gateway" in the Name field
+- Select this → Compartment from the dropdown (same as VCN)
+- Select this → VCN: "EasyShop-VCN" from the dropdown
+- Select this → Subnet: "EasyShop-Public-Subnet" (NAT needs to be in public subnet)
+- Enter this → Block Traffic: Uncheck this (to allow traffic)
+- Click this → Click "Create NAT Gateway" button
+- Wait this → Wait for NAT Gateway creation to complete
+- Verify this → Check that NAT Gateway status shows as "Available"
+
+5.2 Create Route Table for Private Subnet with NAT Gateway
+- Click this → Go back to VCN page
+- Click this → Click "Route Tables" in the left navigation panel
+- Click this → Click "Create Route Table" button
+- Enter this → Name: "Route-Table-Private-Subnet" in the Name field
+- Select this → Compartment from the dropdown
+- Select this → VCN: "EasyShop-VCN" from the dropdown
+- Click this → Click "Create Route Table" button
+
+5.3 Add Route Rule to Route Table for NAT Gateway
+- Click this → Click on the route table you just created ("Route-Table-Private-Subnet")
+- Click this → Click "Add Route Rules" button
+- Select this → Target Type: "NAT Gateway" from the dropdown
+- Click this → Click the dropdown for "Target NAT Gateway"
+- Select this → Select the NAT Gateway you created ("EasyShop-NAT-Gateway")
+- Enter this → Destination CIDR Block: "0.0.0.0/0" in the destination field
+- Enter this → Description: "Route to internet via NAT Gateway" in the description field
+- Click this → Click "Add Route Rules" button
+
+5.4 Associate Private Subnet with NAT Route Table
+- Click this → Go back to your Private Subnet details page
+- Click this → Click "Edit Subnet" button
+- Click this → Click the dropdown for "Route Table"
+- Select this → Select the route table you created for NAT ("Route-Table-Private-Subnet")
+- Click this → Click "Save Changes" button
+- Wait this → Wait for the changes to apply
+
+============================================================
+
+6. VERIFY PRIVATE SUBNET CONFIGURATION
+
+6.1 Verify Private Subnet Status
+- Click this → Navigate back to the Private Subnet details page
+- Check this → Verify subnet state shows as "Available"
+- Check this → Verify all basic properties are correct
+- Verify this → Confirm subnet is properly configured as private subnet
+
+6.2 Verify NAT Gateway Configuration (if applicable)
+- Click this → If you configured NAT Gateway, verify:
+- Check this → Private subnet is associated with NAT route table
+- Check this → Route table has a route to NAT Gateway for 0.0.0.0/0
+- Check this → NAT Gateway is in a public subnet
+- Check this → Egress rules allow traffic to NAT Gateway
+
+6.3 Test Internal Access from Private Subnet Instance (if applicable)
+- Click this → Create a compute instance in the Private Subnet (if not already done)
+- Connect to this → SSH into a public instance to use as jump host
+- Connect from this → From public instance, SSH into the private instance (using private IP)
+- Run this → `ping 10.0.1.5` (or other internal IPs) to test internal connectivity
+- Verify this → You should receive replies from internal instances (internal connectivity works)
+- Run this → `exit` to disconnect from the private instance
+- Run this → `exit` to disconnect from the public instance
+
+6.4 Document Private Subnet Configuration Values
+- Save this → Private Subnet Name: "EasyShop-Private-Subnet"
+- Save this → Private Subnet OCID: [OCID value from subnet details page]
+- Save this → Private Subnet CIDR Block: "10.0.2.0/24"
+- Save this → Associated VCN: [Your VCN Name]
+- Save this → Associated Route Table: [Route Table Name]
+- Save this → Associated Security List: [Security List Name]
+- Save this → Private IP Assignment: Enabled (no public IP)
+
+CONCLUSION:
+
+Your Private Subnet is now properly configured with:
+- Proper CIDR block assignment (10.0.2.0/24)
+- Internal access to other VCN resources
+- Security rules for internal communications
+- No direct internet access (secure)
+- Optional NAT Gateway access for controlled internet access
+- All required network properties verified

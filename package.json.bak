@@ -1,0 +1,63 @@
+{
+  "name": "easyshop-ecommerce-platform",
+  "version": "2.0.0",
+  "description": "AI-Powered E-Commerce Platform with advanced analytics and personalization - deployed at easyshop.echelonxventures.org",
+  "main": "index.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && concurrently \"npm run dev:user\" \"npm run dev:product\" \"npm run dev:order\" \"npm run dev:payment\" \"npm run dev:notification\" \"npm run dev:ai\" \"npm run dev:admin\"",
+    "dev:frontend": "cd frontend/web && npm start",
+    "build": "cd frontend/web && npm run build",
+    "test": "npm run test --workspaces --if-present",
+    "docs": "cd docs && npm run docs:build",
+    "deploy": "bash deployment/deploy-script.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-username/easyshop.git"
+  },
+  "keywords": [
+    "ecommerce",
+    "ai",
+    "ml",
+    "microservices",
+    "nodejs",
+    "react",
+    "flutter",
+    "oracle-cloud",
+    "always-free",
+    "hostinger",
+    "easyshop",
+    "easyshop.echelonxventures.org"
+  ],
+  "author": "AI-Powered E-Commerce Development Team",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/your-username/easyshop/issues"
+  },
+  "homepage": "https://easyshop.echelonxventures.org",
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "workspaces": [
+    "frontend/web",
+    "backend/*-service"
+  ],
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  },
+  "dependencies": {
+    "axios": "^1.5.0",
+    "express": "^4.18.2",
+    "mysql2": "^3.6.0",
+    "dotenv": "^16.3.1",
+    "jsonwebtoken": "^9.0.2",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express-rate-limit": "^7.0.0",
+    "helmet": "^7.0.0",
+    "joi": "^17.9.2",
+    "pm2": "^5.3.0"
+  }
+}

@@ -1,0 +1,512 @@
+# Order Service for AI-Powered E-Commerce Platform
+# Built with Node.js, Express.js, and MySQL
+
+const express = require('express');
+const mysql = require('mysql2/promise');
+const rateLimit = require('express-rate-limit');
+const jwt = require('jsonwebtoken');
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 3003;
+
+// Middleware
+app.use(express.json());
+
+// Rate limiting
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100 // limit each IP to 100 requests per windowMs
+});
+app.use(limiter);
+
+// Database connection
+const db = mysql.createPool({
+  host: process.env.DB_HOST || 'localhost',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || '',
+  database: process.env.DB_NAME || 'ecommerce_platform',
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
+});
+
+// JWT middleware
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ message: 'Access token is required' });
+  }
+
+  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+    if (err) {
+      return res.status(403).json({ message: 'Invalid or expired token' });
+    }
+    req.user = user;
+    next();
+  });
+};
+
+// Authorization middleware for specific user types
+const requireRole = (roles) => {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.user_type)) {
+      return res.status(403).json({ message: 'Access denied. Insufficient privileges.' });
+    }
+    next();
+  };
+};
+
+// Generate order number using the database function
+const generateOrderNumber = async () => {
+  try {
+    const [rows] = await db.execute('SELECT generate_order_number() as order_number');
+    return rows[0].order_number;
+  } catch (error) {
+    console.error('Error generating order number:', error);
+    // Fallback: generate a simple order number
+    const date = new Date();
+    const dateString = date.getFullYear().toString() + 
+                      (date.getMonth() + 1).toString().padStart(2, '0') + 
+                      date.getDate().toString().padStart(2, '0');
+    return `ORD${dateString}${Math.floor(100000 + Math.random() * 900000)}`;
+  }
+};
+
+// Routes
+
+// Create new order
+app.post('/', authenticateToken, async (req, res) => {
+  try {
+    const {
+      billing_address_id,
+      shipping_address_id,
+      items,
+      payment_method,
+      coupon_code
+    } = req.body;
+
+    // Validate required fields
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ message: 'Order items are required' });
+    }
+
+    // Verify user has the addresses
+    if (billing_address_id) {
+      const [billingAddr] = await db.execute(
+        'SELECT addr_id FROM user_addresses WHERE addr_id = ? AND user_id = ?',
+        [billing_address_id, req.user.user_id]
+      );
+      if (billingAddr.length === 0) {
+        return res.status(400).json({ message: 'Invalid billing address' });
+      }
+    }
+
+    if (shipping_address_id) {
+      const [shippingAddr] = await db.execute(
+        'SELECT addr_id FROM user_addresses WHERE addr_id = ? AND user_id = ?',
+        [shipping_address_id, req.user.user_id]
+      );
+      if (shippingAddr.length === 0) {
+        return res.status(400).json({ message: 'Invalid shipping address' });
+      }
+    }
+
+    // Get product details and calculate totals
+    let subtotal = 0;
+    const orderItems = [];
+
+    for (const item of items) {
+      const { prod_id, quantity } = item;
+      
+      if (quantity <= 0) {
+        return res.status(400).json({ message: 'Quantity must be greater than 0' });
+      }
+
+      // Check product exists and get details
+      const [products] = await db.execute(
+        'SELECT prod_id, name, price, stock_quantity FROM products WHERE prod_id = ? AND is_active = TRUE AND is_deleted = FALSE',
+        [prod_id]
+      );
+
+      if (products.length === 0) {
+        return res.status(400).json({ message: `Product with ID ${prod_id} not found` });
+      }
+
+      const product = products[0];
+      
+      // Check stock
+      if (product.stock_quantity < quantity) {
+        return res.status(400).json({ message: `Insufficient stock for ${product.name}` });
+      }
+
+      // Calculate item total
+      const itemTotal = product.price * quantity;
+      subtotal += itemTotal;
+
+      orderItems.push({
+        prod_id,
+        quantity,
+        unit_price: product.price,
+        total_price: itemTotal
+      });
+    }
+
+    // Apply coupon if provided
+    let discount_amount = 0;
+    let coupon_id = null;
+    if (coupon_code) {
+      const [coupons] = await db.execute(
+        `SELECT coupon_id, discount_type, discount_value, minimum_order_amount, maximum_discount_amount, 
+         usage_limit, used_count FROM coupons WHERE code = ? AND is_active = TRUE 
+         AND start_date <= CURDATE() AND end_date >= CURDATE()`,
+        [coupon_code]
+      );
+
+      if (coupons.length === 0) {
+        return res.status(400).json({ message: 'Invalid or expired coupon' });
+      }
+
+      const coupon = coupons[0];
+
+      // Check minimum order amount
+      if (subtotal < coupon.minimum_order_amount) {
+        return res.status(400).json({ message: 'Order amount does not meet minimum for coupon' });
+      }
+
+      // Check usage limit
+      if (coupon.usage_limit && coupon.used_count >= coupon.usage_limit) {
+        return res.status(400).json({ message: 'Coupon usage limit reached' });
+      }
+
+      // Calculate discount
+      if (coupon.discount_type === 'percentage') {
+        discount_amount = (subtotal * coupon.discount_value) / 100;
+        if (coupon.maximum_discount_amount && discount_amount > coupon.maximum_discount_amount) {
+          discount_amount = coupon.maximum_discount_amount;
+        }
+      } else if (coupon.discount_type === 'fixed_amount') {
+        discount_amount = Math.min(coupon.discount_value, subtotal);
+      }
+
+      coupon_id = coupon.coupon_id;
+    }
+
+    // Calculate totals
+    const tax_amount = subtotal * 0.08; // 8% tax as example
+    const shipping_cost = subtotal > 100 ? 0 : 15; // Free shipping for orders over $100
+    const total_amount = subtotal + tax_amount + shipping_cost - discount_amount;
+
+    // Generate order number
+    const order_number = await generateOrderNumber();
+
+    // Start transaction
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      // Insert order
+      const [orderResult] = await conn.execute(
+        `INSERT INTO orders (
+          order_number, user_id, billing_address_id, shipping_address_id, 
+          subtotal, tax_amount, shipping_cost, discount_amount, total_amount, payment_method
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          order_number, req.user.user_id, billing_address_id || null, 
+          shipping_address_id || null, subtotal, tax_amount, 
+          shipping_cost, discount_amount, total_amount, payment_method || null
+        ]
+      );
+
+      const order_id = orderResult.insertId;
+
+      // Insert order items
+      for (const item of orderItems) {
+        await conn.execute(
+          'INSERT INTO order_items (order_id, prod_id, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?)',
+          [order_id, item.prod_id, item.quantity, item.unit_price, item.total_price]
+        );
+
+        // Update product inventory
+        await conn.execute(
+          'UPDATE product_inventory SET stock_quantity = stock_quantity - ? WHERE prod_id = ? AND seller_id = (SELECT seller_id FROM products WHERE prod_id = ?)',
+          [item.quantity, item.prod_id, item.prod_id]
+        );
+      }
+
+      // Update coupon usage if applicable
+      if (coupon_id) {
+        await conn.execute(
+          'UPDATE coupons SET used_count = used_count + 1 WHERE coupon_id = ?',
+          [coupon_id]
+        );
+
+        await conn.execute(
+          'INSERT INTO coupon_usage (coupon_id, user_id, order_id) VALUES (?, ?, ?)',
+          [coupon_id, req.user.user_id, order_id]
+        );
+      }
+
+      // Clear user's cart
+      await conn.execute(
+        'DELETE FROM cart WHERE user_id = ?',
+        [req.user.user_id]
+      );
+
+      await conn.commit();
+
+      res.status(201).json({
+        message: 'Order created successfully',
+        order_id,
+        order_number,
+        total_amount
+      });
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+  } catch (error) {
+    console.error('Create order error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get user's orders
+app.get('/my-orders', authenticateToken, async (req, res) => {
+  try {
+    const [orders] = await db.execute(
+      `SELECT o.order_id, o.order_number, o.order_status, o.payment_status, o.total_amount, 
+       o.created_at, o.updated_at, 
+       (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id) as item_count
+       FROM orders o 
+       WHERE o.user_id = ? 
+       ORDER BY o.created_at DESC`,
+      [req.user.user_id]
+    );
+
+    res.json(orders);
+  } catch (error) {
+    console.error('Get user orders error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get order by ID
+app.get('/:order_id', authenticateToken, async (req, res) => {
+  try {
+    const [orders] = await db.execute(
+      `SELECT o.*, u.first_name, u.last_name, u.email,
+       ba.address_line1 as billing_address_line1, ba.city as billing_city, 
+       ba.state as billing_state, ba.country as billing_country, ba.postal_code as billing_postal_code,
+       sa.address_line1 as shipping_address_line1, sa.city as shipping_city, 
+       sa.state as shipping_state, sa.country as shipping_country, sa.postal_code as shipping_postal_code
+       FROM orders o
+       LEFT JOIN users u ON o.user_id = u.user_id
+       LEFT JOIN user_addresses ba ON o.billing_address_id = ba.addr_id
+       LEFT JOIN user_addresses sa ON o.shipping_address_id = sa.addr_id
+       WHERE o.order_id = ? AND (o.user_id = ? OR ? = 'admin')`,
+      [req.params.order_id, req.user.user_id, req.user.user_type]
+    );
+
+    if (orders.length === 0) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    const order = orders[0];
+
+    // Get order items
+    const [items] = await db.execute(
+      `SELECT oi.*, p.name as product_name, p.slug as product_slug,
+       (SELECT image_url FROM product_images WHERE prod_id = oi.prod_id AND is_primary = TRUE LIMIT 1) as product_image
+       FROM order_items oi
+       LEFT JOIN products p ON oi.prod_id = p.prod_id
+       WHERE oi.order_id = ?
+       ORDER BY oi.created_at`,
+      [req.params.order_id]
+    );
+
+    // Get payments for this order
+    const [payments] = await db.execute(
+      'SELECT payment_id, amount, payment_method, payment_status, transaction_id, created_at FROM payments WHERE order_id = ? ORDER BY created_at',
+      [req.params.order_id]
+    );
+
+    res.json({
+      ...order,
+      items,
+      payments
+    });
+  } catch (error) {
+    console.error('Get order by ID error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Update order status (admin/seller only)
+app.put('/:order_id/status', authenticateToken, requireRole(['admin', 'seller']), async (req, res) => {
+  try {
+    const { order_status } = req.body;
+    const validStatuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+    
+    if (!validStatuses.includes(order_status)) {
+      return res.status(400).json({ message: 'Invalid order status' });
+    }
+
+    const [result] = await db.execute(
+      'UPDATE orders SET order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ?',
+      [order_status, req.params.order_id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    res.json({ message: 'Order status updated successfully' });
+  } catch (error) {
+    console.error('Update order status error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get all orders (admin only)
+app.get('/', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const {
+      status,
+      user_id,
+      date_from,
+      date_to,
+      page = 1,
+      limit = 20
+    } = req.query;
+
+    let query = `SELECT o.order_id, o.order_number, o.order_status, o.payment_status, 
+                 o.total_amount, o.created_at, u.first_name, u.last_name, u.email
+                 FROM orders o
+                 LEFT JOIN users u ON o.user_id = u.user_id WHERE 1=1`;
+    const params = [];
+
+    if (status) {
+      query += ' AND o.order_status = ?';
+      params.push(status);
+    }
+
+    if (user_id) {
+      query += ' AND o.user_id = ?';
+      params.push(user_id);
+    }
+
+    if (date_from) {
+      query += ' AND o.created_at >= ?';
+      params.push(date_from);
+    }
+
+    if (date_to) {
+      query += ' AND o.created_at <= ?';
+      params.push(date_to);
+    }
+
+    query += ' ORDER BY o.created_at DESC';
+
+    // Add pagination
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+    query += ' LIMIT ? OFFSET ?';
+    params.push(parseInt(limit), offset);
+
+    const [orders] = await db.execute(query, params);
+
+    // Get total count for pagination
+    let countQuery = 'SELECT COUNT(*) as total FROM orders o WHERE 1=1';
+    const countParams = [...params.slice(0, params.length - 2)]; // Remove limit and offset params
+    if (status) {
+      countQuery += ' AND o.order_status = ?';
+    }
+    if (user_id) {
+      countQuery += ' AND o.user_id = ?';
+    }
+    if (date_from) {
+      countQuery += ' AND o.created_at >= ?';
+    }
+    if (date_to) {
+      countQuery += ' AND o.created_at <= ?';
+    }
+    
+    const [countResult] = await db.execute(countQuery, countParams);
+    const total = countResult[0].total;
+
+    res.json({
+      orders,
+      pagination: {
+        current_page: parseInt(page),
+        total_pages: Math.ceil(total / parseInt(limit)),
+        total_items: total,
+        items_per_page: parseInt(limit)
+      }
+    });
+  } catch (error) {
+    console.error('Get all orders error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Cancel order
+app.put('/:order_id/cancel', authenticateToken, async (req, res) => {
+  try {
+    // Check if order belongs to user or user is admin
+    const [orders] = await db.execute(
+      'SELECT order_id, order_status FROM orders WHERE order_id = ? AND user_id = ?',
+      [req.params.order_id, req.user.user_id]
+    );
+
+    if (orders.length === 0) {
+      // Check if user is admin
+      if (req.user.user_type !== 'admin') {
+        return res.status(404).json({ message: 'Order not found' });
+      }
+    } else {
+      const order = orders[0];
+      // Check if order can be cancelled (not already shipped/delivered)
+      if (['shipped', 'delivered'].includes(order.order_status)) {
+        return res.status(400).json({ message: 'Cannot cancel order that has been shipped or delivered' });
+      }
+    }
+
+    const [result] = await db.execute(
+      'UPDATE orders SET order_status = "cancelled", updated_at = CURRENT_TIMESTAMP WHERE order_id = ?',
+      [req.params.order_id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    res.json({ message: 'Order cancelled successfully' });
+  } catch (error) {
+    console.error('Cancel order error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.json({ status: 'OK', service: 'Order Service', timestamp: new Date().toISOString() });
+});
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ message: 'Something went wrong!' });
+});
+
+// 404 handler
+app.use('*', (req, res) => {
+  res.status(404).json({ message: 'Route not found' });
+});
+
+app.listen(PORT, () => {
+  console.log(`Order Service is running on port ${PORT}`);
+});

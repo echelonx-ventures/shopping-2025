@@ -1,0 +1,47 @@
+name: easyshop
+description: EasyShop - AI-Powered E-Commerce Mobile Application
+
+publish_to: 'none'
+
+environment:
+  sdk: '>=2.19.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Core dependencies
+  http: ^0.13.5
+  shared_preferences: ^2.1.1
+  provider: ^6.0.5
+  flutter_secure_storage: ^8.0.0
+  cached_network_image: ^3.2.3
+  carousel_slider: ^4.2.1
+  intl: ^0.18.1
+  
+  # UI dependencies
+  cupertino_icons: ^1.0.2
+  flutter_svg: ^2.0.0
+  shimmer: ^3.0.0
+  pull_to_refresh: ^2.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Assets
+  # assets:
+  #   - images/
+  #   - images/logo/
+  #   - images/placeholders/
+
+  # Fonts
+  # fonts:
+  #   - family: CustomFont
+  #     fonts:
+  #       - asset: fonts/CustomFont-Regular.ttf
