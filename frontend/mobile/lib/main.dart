@@ -16,6 +16,8 @@ import 'package:easyshop_mobile/screens/login_screen.dart';
 import 'package:easyshop_mobile/screens/register_screen.dart';
 import 'package:easyshop_mobile/screens/profile_screen.dart';
 import 'package:easyshop_mobile/screens/order_history_screen.dart';
+import 'package:easyshop_mobile/screens/search_screen.dart';
+import 'package:easyshop_mobile/screens/order_tracking_screen.dart';
 
 void main() {
   runApp(const EasyShopApp());
@@ -50,6 +52,10 @@ class EasyShopApp extends StatelessWidget {
           '/register': (context) => const RegisterScreen(),
           '/profile': (context) => const ProfileScreen(),
           '/orders': (context) => const OrderHistoryScreen(),
+          '/search': (context) => const SearchScreen(),
+          '/order-tracking': (context) => OrderTrackingScreen(
+            order: ModalRoute.of(context)!.settings.arguments as dynamic,
+          ),
         },
         debugShowCheckedModeBanner: false,
       ),
