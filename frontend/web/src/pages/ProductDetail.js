@@ -1,11 +1,17 @@
 // pages/ProductDetail.js
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Container, Grid, Typography, Button, Card, CardMedia, CardContent, Box, Rating, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
+import { useParams, Link } from 'react-router-dom';
+import { Container, Grid, Typography, Button, Card, CardMedia, CardContent, Box, Rating, FormControl, InputLabel, Select, MenuItem, Chip, Divider, IconButton, Stack } from '@mui/material';
 import { useSelector, useDispatch } from 'react-redux';
-import { fetchProductById } from '../store/slices/productSlice';
+import { fetchProductById, fetchProducts } from '../store/slices/productSlice';
 import { addToCart } from '../store/slices/cartSlice';
 import Reviews from './Reviews';
+import FavoriteIcon from '@mui/icons-material/Favorite';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import ReturnsIcon from '@mui/icons-material/Returns';
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -14,12 +20,63 @@ const ProductDetail = () => {
   
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [isWishlisted, setIsWishlisted] = useState(false);
 
   useEffect(() => {
     if (id) {
       dispatch(fetchProductById(id));
     }
   }, [dispatch, id]);
+
+  // Load related products from same category
+  useEffect(() => {
+    if (product?.category_id) {
+      dispatch(fetchProducts({ page: 1, category_id: product.category_id, limit: 4 }))
+        .then((res) => {
+          if (res.payload?.products) {
+            setRelatedProducts(res.payload.products.filter(p => p.prod_id !== product.prod_id));
+          }
+        });
+    }
+  }, [dispatch, product]);
+
+  // Check wishlist status
+  useEffect(() => {
+    const wishlists = JSON.parse(localStorage.getItem('wishlists') || '[]');
+    if (product) {
+      setIsWishlisted(wishlists.some(p => p.prod_id === product.prod_id));
+    }
+  }, [product]);
+
+  const toggleWishlist = () => {
+    if (!product) return;
+    const wishlists = JSON.parse(localStorage.getItem('wishlists') || '[]');
+    let newWishlists;
+    if (isWishlisted) {
+      newWishlists = wishlists.filter(p => p.prod_id !== product.prod_id);
+    } else {
+      newWishlists = [...wishlists, {
+        prod_id: product.prod_id,
+        name: product.name,
+        price: product.sale_price || product.price,
+        image: product.primary_image || '/placeholder-product.jpg',
+      }];
+    }
+    localStorage.setItem('wishlists', JSON.stringify(newWishlists));
+    setIsWishlisted(!isWishlisted);
+  };
+
+  const navigateImage = (direction) => {
+    if (!product?.images || product.images.length <= 1) return;
+    setSelectedImage(prev => {
+      if (direction === 'next') {
+        return (prev + 1) % product.images.length;
+      } else {
+        return (prev - 1 + product.images.length) % product.images.length;
+      }
+    });
+  };
 
   const handleAddToCart = () => {
     if (product) {
@@ -42,7 +99,21 @@ const ProductDetail = () => {
       <Grid container spacing={4}>
         {/* Product Images */}
         <Grid item xs={12} md={6}>
-          <Box sx={{ mb: 2 }}>
+          <Box sx={{ mb: 2, position: 'relative' }}>
+            <IconButton
+              disabled={!product?.images || product.images.length <= 1}
+              onClick={() => navigateImage('prev')}
+              sx={{ position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)', zIndex: 1 }}
+            >
+              <ArrowBackIcon />
+            </IconButton>
+            <IconButton
+              disabled={!product?.images || product.images.length <= 1}
+              onClick={() => navigateImage('next')}
+              sx={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', zIndex: 1 }}
+            >
+              <ArrowForwardIcon />
+            </IconButton>
             <Card>
               <CardMedia
                 component="img"
@@ -86,22 +157,31 @@ const ProductDetail = () => {
           </Typography>
           
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <Rating value={product.rating} readOnly precision={0.5} />
-            <Typography sx={{ ml: 1 }}>({product.num_reviews} reviews)</Typography>
+            <Rating value={product.rating || 0} readOnly precision={0.5} />
+            <Typography sx={{ ml: 1 }}>({product.num_reviews || 0} reviews)</Typography>
+            <IconButton onClick={toggleWishlist} sx={{ ml: 2 }}>
+              {isWishlisted ? (
+                <FavoriteIcon color="error" fontSize="large" />
+              ) : (
+                <FavoriteBorderIcon fontSize="large" />
+              )}
+            </IconButton>
           </Box>
           
           <Typography variant="h5" color="error" gutterBottom>
-            ${product.sale_price || product.price}
+            ${product.sale_price?.toFixed(2) || product.price?.toFixed(2)}
             {product.sale_price && product.sale_price < product.price && (
               <Typography component="span" color="text.secondary" sx={{ ml: 1, textDecoration: 'line-through' }}>
-                ${product.price}
+                ${product.price?.toFixed(2)}
               </Typography>
             )}
           </Typography>
           
-          <Typography variant="body1" sx={{ mt: 2 }}>
-            {product.description}
-          </Typography>
+          {product.description && (
+            <Typography variant="body1" sx={{ mt: 2 }}>
+              {product.description}
+            </Typography>
+          )}
           
           <Box sx={{ mt: 3 }}>
             <FormControl sx={{ minWidth: 120, mr: 2 }}>
@@ -127,13 +207,25 @@ const ProductDetail = () => {
               {product.stock_quantity <= 0 ? 'Out of Stock' : 'Add to Cart'}
             </Button>
           </Box>
+
+          {/* Shipping & Return Info */}
+          <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <LocalShippingIcon color="primary" />
+              <Typography variant="body2">Free shipping on orders over $50</Typography>
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <ReturnsIcon color="primary" />
+              <Typography variant="body2">30-day return policy</Typography>
+            </Box>
+          </Box>
           
           <Box sx={{ mt: 3 }}>
             <Typography variant="h6">Product Details</Typography>
             <Grid container spacing={1} sx={{ mt: 1 }}>
               <Grid item xs={4}>
                 <Typography variant="body2" color="text.secondary">Category</Typography>
-                <Typography>{product.category_name}</Typography>
+                <Typography>{product.category_name || 'N/A'}</Typography>
               </Grid>
               <Grid item xs={4}>
                 <Typography variant="body2" color="text.secondary">Brand</Typography>
@@ -141,7 +233,7 @@ const ProductDetail = () => {
               </Grid>
               <Grid item xs={4}>
                 <Typography variant="body2" color="text.secondary">Stock</Typography>
-                <Typography>{product.stock_quantity > 0 ? product.stock_quantity : 'Out of Stock'}</Typography>
+                <Typography>{product.stock_quantity > 0 ? `${product.stock_quantity} available` : 'Out of Stock'}</Typography>
               </Grid>
             </Grid>
           </Box>
@@ -152,6 +244,46 @@ const ProductDetail = () => {
       <Box sx={{ mt: 6 }}>
         <Reviews productId={product.prod_id} />
       </Box>
+
+      {/* Related Products */}
+      {relatedProducts.length > 0 && (
+        <Box sx={{ mt: 6 }}>
+          <Typography variant="h5" gutterBottom>
+            Related Products
+          </Typography>
+          <Grid container spacing={3}>
+            {relatedProducts.slice(0, 4).map(rp => (
+              <Grid item xs={12} sm={6} md={3} key={rp.prod_id}>
+                <Card>
+                  <CardMedia
+                    component="img"
+                    height="200"
+                    image={rp.primary_image || '/placeholder-product.jpg'}
+                    alt={rp.name}
+                    sx={{ objectFit: 'cover' }}
+                  />
+                  <CardContent>
+                    <Typography variant="h6" gutterBottom>
+                      {rp.name}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                      ${rp.sale_price?.toFixed(2) || rp.price?.toFixed(2)}
+                    </Typography>
+                    <Button
+                      size="small"
+                      component={Link}
+                      to={`/products/${rp.prod_id}`}
+                      fullWidth
+                    >
+                      View Details
+                    </Button>
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        </Box>
+      )}
     </Container>
   );
 };
