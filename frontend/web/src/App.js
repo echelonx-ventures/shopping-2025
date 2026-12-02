@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
+import ChatbotWidget from './components/ChatbotWidget';
 import CssBaseline from '@mui/material/CssBaseline';
 
 // Import core components
@@ -97,6 +98,7 @@ function App() {
               <Footer />
             </div>
           </Router>
+          <ChatbotWidget />
         </ThemeProvider>
       </PersistGate>
     </Provider>

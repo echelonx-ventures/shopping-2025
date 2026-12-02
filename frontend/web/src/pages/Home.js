@@ -1,9 +1,11 @@
 // pages/Home.js
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Container, Grid, Typography, Box, Card, CardMedia, CardContent, CardActions, Button } from '@mui/material';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { AutoAwesomeIcon } from '@mui/icons-material';
 import { fetchFeaturedProducts } from '../store/slices/productSlice';
+import { aiApi } from '../services/api';
 
 const Home = () => {
   const dispatch = useDispatch();
@@ -12,6 +14,15 @@ const Home = () => {
   useEffect(() => {
     dispatch(fetchFeaturedProducts());
   }, [dispatch]);
+
+  const [recommendations, setRecommendations] = useState([]);
+
+  useEffect(() => {
+    aiApi
+      .get('/recommendations?limit=4')
+      .then((r) => setRecommendations(r.data.recommendations || []))
+      .catch(() => {});
+  }, []);
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -41,6 +52,55 @@ const Home = () => {
           Shop Now
         </Button>
       </Box>
+
+      {/* AI-Powered Recommendations */}
+      {recommendations.length > 0 && (
+        <Box sx={{ mb: 6 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
+            <AutoAwesomeIcon color="primary" sx={{ mr: 1 }} />
+            <Typography variant="h5" fontWeight="bold">
+              AI-Powered Recommendations
+            </Typography>
+          </Box>
+          <Grid container spacing={3}>
+            {recommendations.slice(0, 4).map((rec, idx) => (
+              <Grid item xs={12} sm={6} md={3} key={idx}>
+                <Card
+                  variant="outlined"
+                  sx={{ cursor: 'pointer' }}
+                  component={Link}
+                  to={`/products/${rec.prod_id || rec.id}`}
+                >
+                  <CardMedia
+                    component="img"
+                    height={200}
+                    image={rec.primary_image || rec.image || '/placeholder-product.jpg'}
+                    alt={rec.name}
+                    sx={{ objectFit: 'contain' }}
+                  />
+                  <CardContent>
+                    <Typography variant="h6" gutterBottom>
+                      {rec.name}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      gutterBottom
+                    >
+                      ${rec.sale_price?.toFixed(2) || rec.price?.toFixed(2)}
+                    </Typography>
+                    {rec.reason && (
+                      <Typography variant="caption" color="primary">
+                        Because: {rec.reason}
+                      </Typography>
+                    )}
+                  </CardContent>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        </Box>
+      )}
 
       {/* Featured Products */}
       <Box sx={{ mb: 4 }}>
