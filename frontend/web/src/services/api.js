@@ -4,12 +4,14 @@ import axios from 'axios';
 // Base URLs - these change based on environment
 const BASE_URLS = {
   development: {
+    // Direct service URLs for development (can also use API gateway at localhost:8080)
+    apiGateway: 'http://localhost:8080',
     user: 'http://localhost:3001',
     product: 'http://localhost:3002',
     order: 'http://localhost:3003',
     payment: 'http://localhost:3004',
     notification: 'http://localhost:3005',
-    adminSeller: 'http://localhost:3006',
+    adminSeller: 'http://localhost:3011',
     reviews: 'http://localhost:3007',
     currency: 'http://localhost:3008',
     language: 'http://localhost:3009',
@@ -18,6 +20,8 @@ const BASE_URLS = {
     config: 'http://localhost:3006'
   },
   production: {
+    // All production traffic goes through API Gateway
+    apiGateway: 'https://api.easyshop.echelonxventures.org',
     user: 'https://api.easyshop.echelonxventures.org',
     product: 'https://api.easyshop.echelonxventures.org',
     order: 'https://api.easyshop.echelonxventures.org',
@@ -44,6 +48,7 @@ const PAYMENT_SERVICE_URL = process.env.REACT_APP_PAYMENT_SERVICE_URL || BASE_UR
 const NOTIFICATION_SERVICE_URL = process.env.REACT_APP_NOTIFICATION_SERVICE_URL || BASE_URLS[appEnv].notification;
 const AI_SERVICE_URL = process.env.REACT_APP_AI_SERVICE_URL || BASE_URLS[appEnv].ai;
 const ADMIN_SELLER_SERVICE_URL = process.env.REACT_APP_ADMIN_SELLER_SERVICE_URL || BASE_URLS[appEnv].adminSeller;
+const WISHLIST_SERVICE_URL = process.env.REACT_APP_WISHLIST_SERVICE_URL || BASE_URLS[appEnv].user;
 const CURRENCY_SERVICE_URL = process.env.REACT_APP_CURRENCY_SERVICE_URL || BASE_URLS[appEnv].currency;
 const LANGUAGE_SERVICE_URL = process.env.REACT_APP_LANGUAGE_SERVICE_URL || BASE_URLS[appEnv].language;
 const LOYALTY_SERVICE_URL = process.env.REACT_APP_LOYALTY_SERVICE_URL || BASE_URLS[appEnv].loyalty;
@@ -147,6 +152,14 @@ const configAPI = axios.create({
   },
 });
 
+const wishlistAPI = axios.create({
+  baseURL: WISHLIST_SERVICE_URL,
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
 // Add interceptors to include JWT token in headers
 const addAuthHeader = (apiInstance) => {
   apiInstance.interceptors.request.use(
@@ -181,9 +194,9 @@ const addResponseHandler = (apiInstance) => {
 
 // Apply interceptors to all API instances
 const apis = [
-  userAPI, productAPI, orderAPI, paymentAPI, notificationAPI, aiAPI, 
-  adminSellerAPI, currencyAPI, languageAPI, loyaltyAPI, 
-  reviewsAPI, configAPI
+  userAPI, productAPI, orderAPI, paymentAPI, notificationAPI, aiAPI,
+  adminSellerAPI, currencyAPI, languageAPI, loyaltyAPI,
+  reviewsAPI, configAPI, wishlistAPI
 ];
 
 apis.forEach(apiInstance => {
@@ -204,5 +217,6 @@ export {
   languageAPI as languageApi,
   loyaltyAPI as loyaltyApi,
   reviewsAPI as reviewsApi,
-  configAPI as configApi
+  configAPI as configApi,
+  wishlistAPI as wishlistApi
 };

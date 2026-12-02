@@ -1,21 +1,16 @@
 // store/slices/orderSlice.js
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
+import { orderApi } from '../../services/api';
 
 // Async thunks for order operations
 export const createOrder = createAsyncThunk(
   'orders/createOrder',
   async (orderData, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.post(`${process.env.REACT_APP_API_BASE_URL}/order`, orderData, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const response = await orderApi.post('/', orderData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data.message || 'Failed to create order');
+      return rejectWithValue(error.response?.data?.message || 'Failed to create order');
     }
   }
 );
@@ -24,15 +19,10 @@ export const fetchOrderById = createAsyncThunk(
   'orders/fetchOrderById',
   async (orderId, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/order/${orderId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const response = await orderApi.get(`/${orderId}`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data.message || 'Failed to fetch order');
+      return rejectWithValue(error.response?.data?.message || 'Failed to fetch order');
     }
   }
 );
@@ -41,15 +31,22 @@ export const fetchMyOrders = createAsyncThunk(
   'orders/fetchMyOrders',
   async (_, { rejectWithValue }) => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${process.env.REACT_APP_API_BASE_URL}/order/my-orders`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const response = await orderApi.get('/my-orders');
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data.message || 'Failed to fetch orders');
+      return rejectWithValue(error.response?.data?.message || 'Failed to fetch orders');
+    }
+  }
+);
+
+export const cancelOrder = createAsyncThunk(
+  'orders/cancelOrder',
+  async (orderId, { rejectWithValue }) => {
+    try {
+      const response = await orderApi.put(`/${orderId}/cancel`);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to cancel order');
     }
   }
 );
@@ -108,6 +105,25 @@ const orderSlice = createSlice({
         state.orders = action.payload;
       })
       .addCase(fetchMyOrders.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+      // Cancel order
+      .addCase(cancelOrder.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(cancelOrder.fulfilled, (state, action) => {
+        state.loading = false;
+        if (state.order && state.order.order_id === action.payload.order_id) {
+          state.order.order_status = 'cancelled';
+        }
+        const index = state.orders.findIndex(o => o.order_id === action.payload.order_id);
+        if (index !== -1) {
+          state.orders[index].order_status = 'cancelled';
+        }
+      })
+      .addCase(cancelOrder.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       });

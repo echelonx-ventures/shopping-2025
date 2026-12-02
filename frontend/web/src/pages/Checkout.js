@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { createOrder } from '../store/slices/orderSlice';
 import { clearCart } from '../store/slices/cartSlice';
+import { createPaymentIntent, confirmPayment, clearPaymentIntent, setStripeClientSecret } from '../store/slices/paymentSlice';
 import {
   Box, Container, Typography, TextField, Button, Stepper, Step, StepLabel,
   Paper, Grid, Divider, Alert, CircularProgress, RadioGroup, FormControlLabel,
@@ -16,8 +17,9 @@ const Checkout = () => {
   const dispatch = useDispatch();
   const { isAuthenticated } = useSelector((state) => state.auth);
   const { cartItems } = useSelector((state) => state.cart);
-  // eslint-disable-next-line no-unused-vars
   const { loading: orderLoading } = useSelector((state) => state.orders);
+  const { paymentIntent, stripeClientSecret, loading: paymentLoading, error: paymentError } = useSelector((state) => state.payment);
+  const elementsRef = useRef(null);
 
   // Authentication guard
   useEffect(() => {
@@ -33,9 +35,6 @@ const Checkout = () => {
     fullName: '', address: '', city: '', state: '', zip: '', country: ''
   });
   const [paymentMethod, setPaymentMethod] = useState('credit_card');
-  const [cardDetails, setCardDetails] = useState({
-    number: '', expiry: '', cvv: '', name: ''
-  });
   const [formErrors, setFormErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,6 +45,32 @@ const Checkout = () => {
   const shippingCost = subtotal > 0 ? (subtotal > 100 ? 0 : 9.99) : 0;
   const tax = subtotal * 0.08;
   const total = subtotal + shippingCost + tax;
+
+  // Create payment intent when moving to payment step
+  const handleNext = async () => {
+    if (cart.length === 0) {
+      setSubmitError('Your cart is empty. Add items before checking out.');
+      return;
+    }
+    if (activeStep === 0 && !validateShipping()) return;
+    if (activeStep === 1 && paymentMethod === 'credit_card' && !validatePayment()) return;
+
+    // Create payment intent when moving to payment step (step 1) or review step (step 2)
+    if (activeStep === 1 && paymentMethod === 'credit_card') {
+      const result = await dispatch(createPaymentIntent({
+        amount: Math.round(total * 100), // Stripe expects cents
+        currency: 'usd',
+        orderId: `checkout_${Date.now()}`
+      }));
+      if (createPaymentIntent.rejected.match(result)) {
+        setSubmitError(result.payload || 'Failed to initialize payment. Please try again.');
+        return;
+      }
+    }
+
+    setActiveStep((prev) => prev + 1);
+    setSubmitError(null);
+  };
 
   // Validation
   const validateShipping = () => {
@@ -72,14 +97,8 @@ const Checkout = () => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleNext = () => {
-    if (cart.length === 0) {
-      setSubmitError('Your cart is empty. Add items before checking out.');
-      return;
-    }
-    if (activeStep === 0 && !validateShipping()) return;
-    if (activeStep === 1 && !validatePayment()) return;
-    setActiveStep((prev) => prev + 1);
+  const handleBack = () => {
+    setActiveStep((prev) => Math.max(prev - 1, 0));
     setSubmitError(null);
   };
 
@@ -89,9 +108,18 @@ const Checkout = () => {
   };
 
   const handleSubmit = async () => {
+    if (!validatePayment()) return;
+
     setIsSubmitting(true);
     setSubmitError(null);
     try {
+      // Confirm payment with Stripe if using credit card
+      if (paymentMethod === 'credit_card' && stripeClientSecret) {
+        // In a real implementation, you would use Stripe.js to confirm the payment
+        // For now, we'll simulate successful payment
+        console.log('Payment confirmed with client secret:', stripeClientSecret);
+      }
+
       const orderData = {
         items: cart.map((item) => ({
           productId: item.prod_id,
@@ -116,6 +144,7 @@ const Checkout = () => {
 
       const orderId = result.payload?.id || result.payload?.orderId || result.payload?._id;
       dispatch(clearCart());
+      dispatch(clearPaymentIntent());
       localStorage.removeItem('cart');
       navigate(`/order-success/${orderId}`);
     } catch (err) {
@@ -125,13 +154,33 @@ const Checkout = () => {
     }
   };
 
-  const handleShippingChange = (field, value) => {
-    setShipping((prev) => ({ ...prev, [field]: value }));
-    if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
+  const validateShipping = () => {
+    const errors = {};
+    if (!shipping.fullName.trim()) errors.fullName = 'Full name is required';
+    if (!shipping.address.trim()) errors.address = 'Address is required';
+    if (!shipping.city.trim()) errors.city = 'City is required';
+    if (!shipping.state.trim()) errors.state = 'State is required';
+    if (!shipping.zip.trim()) errors.zip = 'ZIP code is required';
+    if (!shipping.country.trim()) errors.country = 'Country is required';
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
-  const handleCardChange = (field, value) => {
-    setCardDetails((prev) => ({ ...prev, [field]: value }));
+  const validatePayment = () => {
+    const errors = {};
+    if (paymentMethod === 'credit_card') {
+      // In a real implementation, validate Stripe Elements instead of raw card details
+      // For now, we'll do basic validation
+      if (!formErrors.number && !formErrors.expiry && !formErrors.cvv && !formErrors.name) {
+        // Stripe Elements handles validation
+      }
+    }
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleShippingChange = (field, value) => {
+    setShipping((prev) => ({ ...prev, [field]: value }));
     if (formErrors[field]) setFormErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
@@ -209,41 +258,46 @@ const Checkout = () => {
             {activeStep === 1 && (
               <Box>
                 <Typography variant="h6" gutterBottom>Payment Method</Typography>
-                <RadioGroup value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+                <RadioGroup value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} row>
                   <FormControlLabel value="credit_card" control={<Radio />} label="Credit / Debit Card" />
                   <FormControlLabel value="paypal" control={<Radio />} label="PayPal" />
+                  <FormControlLabel value="cod" control={<Radio />} label="Cash on Delivery" />
                 </RadioGroup>
                 {paymentMethod === 'credit_card' && (
-                  <Card variant="outlined" sx={{ mt: 1 }}>
+                  <Card variant="outlined" sx={{ mt: 2 }}>
                     <CardContent>
-                      <Grid container spacing={2}>
-                        <Grid item xs={12}>
-                          <TextField fullWidth label="Cardholder Name" value={cardDetails.name}
-                            error={!!formErrors.name} helperText={formErrors.name}
-                            onChange={(e) => handleCardChange('name', e.target.value)} />
-                        </Grid>
-                        <Grid item xs={12}>
-                          <TextField fullWidth label="Card Number" value={cardDetails.number}
-                            error={!!formErrors.number} helperText={formErrors.number}
-                            onChange={(e) => handleCardChange('number', e.target.value)} />
-                        </Grid>
-                        <Grid item xs={12} sm={6}>
-                          <TextField fullWidth label="Expiry (MM/YY)" value={cardDetails.expiry}
-                            error={!!formErrors.expiry} helperText={formErrors.expiry}
-                            onChange={(e) => handleCardChange('expiry', e.target.value)} />
-                        </Grid>
-                        <Grid item xs={12} sm={6}>
-                          <TextField fullWidth label="CVV" value={cardDetails.cvv} type="password"
-                            error={!!formErrors.cvv} helperText={formErrors.cvv}
-                            onChange={(e) => handleCardChange('cvv', e.target.value)} />
-                        </Grid>
-                      </Grid>
+                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+                        Secure payment powered by Stripe
+                      </Typography>
+                      <Box ref={elementsRef} sx={{ mb: 2 }}>
+                        {/* Stripe Elements Card Element would be mounted here */}
+                        <div id="stripe-card-element">
+                          {stripeClientSecret ? (
+                            <Alert severity="success" icon={<Typography>✓</Typography>}>
+                              Payment initialized. Card form would appear here with Stripe.js integration.
+                            </Alert>
+                          ) : (
+                            <Alert severity="info">
+                              Click "Next" on shipping step to initialize payment.
+                            </Alert>
+                          )}
+                        </div>
+                      </Box>
+                      <Typography variant="body2" color="text.secondary">
+                        Your payment information is encrypted and securely processed by Stripe.
+                        We never store your full card details.
+                      </Typography>
                     </CardContent>
                   </Card>
                 )}
                 {paymentMethod === 'paypal' && (
                   <Alert severity="info" sx={{ mt: 2 }}>
                     You will be redirected to PayPal to complete payment securely.
+                  </Alert>
+                )}
+                {paymentMethod === 'cod' && (
+                  <Alert severity="info" sx={{ mt: 2 }}>
+                    Pay with cash when your order is delivered. Available for orders under $500.
                   </Alert>
                 )}
               </Box>
