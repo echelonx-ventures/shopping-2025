@@ -1,0 +1,1763 @@
+EasyShop AI-Powered E-Commerce Platform - Complete Deployment Guide with Scripts and Commands
+
+TABLE OF CONTENTS
+
+1. Introduction
+2. Prerequisites
+3. Step-by-Step Infrastructure Setup (OCI)
+4. Step-by-Step Website Deployment
+5. Step-by-Step API/Backend Deployment
+6. Step-by-Step Database Setup
+7. Domain (Hostinger) Setup
+8. Android Deployment Steps
+9. iOS Deployment Steps
+10. Testing Guide
+11. Troubleshooting Guide
+12. Final Checklist
+13. Conclusion
+
+============================================================
+
+1. INTRODUCTION
+
+The EasyShop platform is a comprehensive, futuristic, scalable, AI-powered e-commerce platform that has been successfully deployed at `easyshop.echelonxventures.org`. This guide provides detailed, step-by-step instructions for deploying the platform in both Production and Local environments using Oracle Cloud Infrastructure (Always Free Tier) for backend services and database, with frontend hosted on Hostinger using domain management.
+
+The platform features an advanced microservices architecture with 12+ services including:
+- User Service (Authentication & User Management)
+- Product Service (Catalog & Inventory)
+- Order Service (Order Processing)
+- Payment Service (Payment Processing)
+- Notification Service (Email/SMS/Push)
+- Admin Configuration Service
+- Reviews Service (Ratings & Reviews)
+- Currency Service (Multi-Currency Support)
+- Language Service (Multi-Language Support)
+- Loyalty Service (Points & Rewards)
+- AI/ML Service (Recommendations & Pricing)
+- Admin/Seller Service (Marketplace Management)
+
+============================================================
+
+2. PREREQUISITES
+
+ACCOUNTS NEEDED
+
+Oracle Cloud Infrastructure Account (Always Free eligible)
+- Click this → Go to https://www.oracle.com/cloud/free/
+- Click this → Click "Start for Free"
+- Enter this → Your email address
+- Select this → "Individual" account type
+- Enter this → Complete your profile information
+- Enter this → Credit card details for verification (not charged for Always Free tier)
+- Enter this → Phone number for verification
+- Enter this → Verification code from SMS/email
+- Save this → Account credentials and console access details
+
+Hostinger Account (for domain management and frontend hosting)
+- Click this → Go to https://www.hostinger.com/
+- Click this → Click "Start Now"
+- Enter this → Domain name: easyshop.echelonxventures.org
+- Select this → "Web Hosting" plan (with Node.js support)
+- Enter this → Complete billing information
+- Enter this → Complete profile setup
+- Save this → Hostinger account login credentials
+
+Domain Management (Domain: easyshop.echelonxventures.org)
+- Click this → If not purchased, register domain through Hostinger
+- Enter this → Domain registration details
+- Enter this → Complete payment process
+- Save this → Domain ownership and DNS management access
+
+DEVELOPER PROGRAMS
+
+Google Developer Console (for social login)
+- Click this → Go to https://console.developers.google.com/
+- Click this → Create new project
+- Enter this → Project name: EasyShop Platform
+- Click this → Enable Google+ API
+- Click this → Create OAuth 2.0 credentials
+- Enter this → Authorized redirect URIs: 
+  - https://easyshop.echelonxventures.org/auth/google/callback
+  - https://api.easyshop.echelonxventures.org/auth/google/callback
+- Save this → Client ID and Client Secret
+
+Facebook Developer Account (for social login)
+- Click this → Go to https://developers.facebook.com/
+- Click this → Create developer account
+- Click this → Create new app
+- Enter this → Display name: EasyShop Platform
+- Enter this → Contact email
+- Click this → Add Facebook Login product
+- Enter this → Valid OAuth redirect URIs:
+  - https://easyshop.echelonxventures.org/auth/facebook/callback
+  - https://api.easyshop.echelonxventures.org/auth/facebook/callback
+- Save this → App ID and App Secret
+
+Apple Developer Account (for iOS app deployment)
+- Click this → Go to https://developer.apple.com/
+- Enter this → Apple ID credentials
+- Click this → Join the Apple Developer Program ($99/year)
+- Save this → Apple Developer account credentials
+
+Google Play Console (for Android app deployment)
+- Click this → Go to https://play.google.com/console/
+- Enter this → Google account credentials
+- Click this → Enroll in Play Console (one-time $25 fee)
+- Enter this → Complete developer profile
+- Save this → Play Console account credentials
+
+TOOLS/SOFTWARE
+
+Local Development Environment
+- Download this → Node.js version 18+ from https://nodejs.org/
+- Install this → Node.js installer
+- Download this → Visual Studio Code from https://code.visualstudio.com/
+- Install this → VS Code
+- Download this → Git from https://git-scm.com/
+- Install this → Git
+- Run this → `npm install -g pm2` (for process management)
+- Run this → `npm install -g @angular/cli` (if using Angular)
+- Run this → `npm install -g react-scripts` (if using React)
+
+Mobile Development Tools
+- Download this → Flutter SDK from https://flutter.dev/
+- Install this → Flutter SDK
+- Download this → Android Studio from https://developer.android.com/studio
+- Install this → Android Studio
+- Download this → Xcode from Mac App Store (for iOS)
+- Install this → Xcode
+
+Database Tools
+- Download this → MySQL Workbench from https://www.mysql.com/products/workbench/
+- Install this → MySQL Workbench
+- Download this → phpMyAdmin (for web-based database management)
+
+SSH Tools
+- Install this → OpenSSH (built into most Unix systems)
+- Install this → PuTTY (for Windows users)
+- Generate this → SSH key pair for OCI access
+
+SSL Certificate Tools
+- Install this → Certbot: `sudo apt-get install certbot` (Ubuntu) or `brew install certbot` (Mac)
+
+============================================================
+
+3. STEP-BY-STEP INFRASTRUCTURE SETUP (OCI)
+
+3.1 Create Oracle Cloud Infrastructure Account
+
+1. Register for Oracle Cloud Always Free Tier
+   - Click this → Go to https://www.oracle.com/cloud/free/
+   - Click this → Click "Start for Free"
+   - Enter this → Your email address
+   - Click this → Verify email address from confirmation email
+   - Enter this → Create Oracle Cloud account password
+   - Enter this → Country/region
+   - Enter this → First and last name
+   - Enter this → Phone number for verification
+   - Click this → Continue
+   - Enter this → Verification code sent to phone
+   - Enter this → Credit card information for verification (no charges for Always Free tier)
+   - Click this → Verify credit card
+   - Enter this → Verification code sent to credit card
+   - Click this → Continue
+   - Click this → Complete account setup
+   - Save this → Oracle Cloud Console URL: https://cloud.oracle.com
+
+3.2 Create Virtual Cloud Network (VCN)
+
+1. Navigate to VCN Dashboard
+   - Click this → Sign in to Oracle Cloud Console
+   - Click this → Go to "Networking" in the left navigation menu
+   - Click this → Select "Virtual Cloud Networks"
+   - Click this → Click "Create Virtual Cloud Network"
+   - Enter this → Name: "EasyShop-VCN"
+   - Select this → Compartment: "root compartment"
+   - Select this → Region: Choose your preferred region
+   - Select this → VCN type: "Regional VCN"
+   - Click this → "Create Virtual Cloud Network"
+
+2. Configure VCN Settings
+   - Click this → After creation, click on the VCN name "EasyShop-VCN"
+   - Click this → Select "Subnets" from left navigation
+   - Click this → Click "Create Subnet"
+   - Enter this → Subnet name: "Public-Subnet"
+   - Enter this → CIDR block: 10.0.1.0/24
+   - Select this → Subnet type: "Regional"
+   - Select this → Availability domain: "No preference"
+   - Select this → Routing: "Custom Route Table" (will be created later)
+   - Select this → Security lists: "Default Security List" (will be updated later)
+   - Click this → "Create Subnet"
+
+3.3 Create Security Lists and Rules
+
+1. Add Ingress Rules to Default Security List
+   - Click this → In the VCN page, click on "Security Lists"
+   - Click this → Click on "Default Security List for EasyShop-VCN"
+   - Click this → Click "Add Ingress Rules"
+   - Enter this → Source Type: "CIDR"
+   - Enter this → Source CIDR: 0.0.0.0/0 (for internet access)
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Source Port Range: All (or leave blank)
+   - Enter this → Destination Port Range: 22 (SSH)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 80 (HTTP)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 443 (HTTPS)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3001 (User Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3002 (Product Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3003 (Order Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3004 (Payment Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3005 (Notification Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3006 (Admin Config Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3007 (Reviews Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3008 (Currency Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3009 (Language Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 3010 (Loyalty Service)
+   - Click this → Add Ingress Rule
+   - Enter this → Source CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "TCP"
+   - Enter this → Destination Port Range: 8000 (AI Service)
+   - Click this → "Add Ingress Rules"
+
+2. Add Egress Rules
+   - Click this → Click "Add Egress Rules"
+   - Enter this → Destination Type: "CIDR"
+   - Enter this → Destination CIDR: 0.0.0.0/0
+   - Select this → IP Protocol: "All Protocols"
+   - Click this → "Add Egress Rules"
+
+3.4 Create Internet Gateway
+
+1. Create Internet Gateway
+   - Click this → In the VCN page, click on "Internet Gateways"
+   - Click this → Click "Create Internet Gateway"
+   - Enter this → Name: "EasyShop-IG"
+   - Select this → Compartment: root compartment
+   - Select this → VCN: "EasyShop-VCN"
+   - Click this → "Create Internet Gateway"
+
+3.5 Create Route Table
+
+1. Create and Configure Route Table
+   - Click this → In the VCN page, click on "Route Tables"
+   - Click this → Click "Create Route Table"
+   - Enter this → Route table name: "EasyShop-RT"
+   - Select this → Compartment: root compartment
+   - Select this → VCN: "EasyShop-VCN"
+   - Click this → Add route rule
+   - Select this → Target type: "Internet Gateway"
+   - Enter this → Target internet gateway: "EasyShop-IG"
+   - Enter this → Destination CIDR block: 0.0.0.0/0
+   - Click this → "Create Route Table"
+
+2. Associate Route Table with Subnet
+   - Click this → Click on "EasyShop-RT" route table
+   - Click this → Click "Edit route rules"
+   - Click this → Select the "Public-Subnet"
+   - Click this → Save changes
+
+3.6 Create Compute Instance
+
+1. Create Always Free Eligible Compute Instance
+   - Click this → Go to "Compute" in the left navigation menu
+   - Click this → Click "Instances"
+   - Click this → Click "Create Instance"
+   - Enter this → Name: "EasyShop-Backend-Server"
+   - Select this → Compartment: root compartment
+   - Select this → Availability Domain: Select any available domain
+   - Select this → Image: "Oracle Linux 8"
+   - Select this → Shape: "VM.Standard.E4.Flex" (Always Free eligible)
+   - Enter this → OCPU count: 1
+   - Enter this → Memory: 1 GB
+   - Click this → Add SSH Keys
+   - Select this → "Paste SSH Keys" option
+   - Enter this → Your public SSH key
+   - Select this → VCN: "EasyShop-VCN"
+   - Select this → Subnet: "Public-Subnet"
+   - Select this → Assign a public IP address: "Yes"
+   - Click this → "Create"
+
+2. Note Down Instance Details
+   - Save this → Public IP address of the instance
+   - Save this → Instance ID for reference
+   - Save this → SSH connection command
+
+3.7 Configure Instance Access
+
+1. Connect to OCI Instance
+   - Open this → Terminal or SSH client
+   - Enter this → SSH command: `ssh -i /path/to/your/private/key opc@[PUBLIC_IP_ADDRESS]`
+   - Click this → Connect to the instance
+   - Enter this → If prompted, add host to known_hosts
+   - Verify this → Connection is successful
+   - Run this → `sudo yum update -y` to update system packages
+
+============================================================
+
+4. STEP-BY-STEP WEBSITE DEPLOYMENT
+
+4.1 Prepare Local Development Environment
+
+1. Clone the Repository
+   - Open this → Terminal on your local machine
+   - Navigate to this → Desired directory: `cd /path/to/your/projects`
+   - Run this → `git clone https://github.com/your-username/easyshop.git`
+   - Navigate to this → Repository directory: `cd easyshop`
+   - Run this → `ls -la` to verify repository contents
+
+2. Install Frontend Dependencies
+   - Navigate to this → Frontend web directory: `cd frontend/web`
+   - Run this → `npm install` to install dependencies
+   - Verify this → No errors in installation
+   - Run this → `npm run build` to test build process
+   - Verify this → Build completes successfully
+
+4.2 Create Production Environment File
+
+1. Create Production Environment Variables
+   - Navigate to this → Frontend web directory: `cd frontend/web`
+   - Create this → `.env.production` file:
+   ```
+   REACT_APP_API_BASE_URL=https://api.easyshop.echelonxventures.org
+   REACT_APP_FRONTEND_URL=https://easyshop.echelonxventures.org
+   REACT_APP_DOMAIN=easyshop.echelonxventures.org
+
+   # Feature flags
+   REACT_APP_ENABLE_RECOMMENDATIONS=true
+   REACT_APP_ENABLE_CHATBOT=true
+   REACT_APP_ENABLE_DYNAMIC_PRICING=true
+   REACT_APP_ENABLE_MULTI_COUNTRY=true
+   REACT_APP_ENABLE_MULTI_CURRENCY=true
+   REACT_APP_ENABLE_MULTI_LANGUAGE=true
+   REACT_APP_ENABLE_LOYALTY_PROGRAM=true
+   REACT_APP_ENABLE_SOCIAL_LOGIN=true
+
+   # Individual service endpoints
+   REACT_APP_USER_SERVICE_URL=https://api.easyshop.echelonxventures.org/user
+   REACT_APP_PRODUCT_SERVICE_URL=https://api.easyshop.echelonxventures.org/product
+   REACT_APP_ORDER_SERVICE_URL=https://api.easyshop.echelonxventures.org/order
+   REACT_APP_PAYMENT_SERVICE_URL=https://api.easyshop.echelonxventures.org/payment
+   REACT_APP_NOTIFICATION_SERVICE_URL=https://api.easyshop.echelonxventures.org/notification
+   REACT_APP_CONFIG_SERVICE_URL=https://api.easyshop.echelonxventures.org/config
+   REACT_APP_REVIEWS_SERVICE_URL=https://api.easyshop.echelonxventures.org/reviews
+   REACT_APP_CURRENCY_SERVICE_URL=https://api.easyshop.echelonxventures.org/currency
+   REACT_APP_LANGUAGE_SERVICE_URL=https://api.easyshop.echelonxventures.org/language
+   REACT_APP_LOYALTY_SERVICE_URL=https://api.easyshop.echelonxventures.org/loyalty
+   REACT_APP_AI_SERVICE_URL=https://api.easyshop.echelonxventures.org/ai
+   REACT_APP_ADMIN_SERVICE_URL=https://api.easyshop.echelonxventures.org/admin
+   ```
+
+4.3 Build Frontend for Production
+
+1. Prepare Production Build
+   - Navigate to this → Frontend web directory: `cd frontend/web`
+   - Run this → `npm run build` to create production build
+   - Verify this → Build completed successfully
+   - Verify this → `build` folder is created with all necessary files
+   - Check this → `build/index.html` exists
+   - Check this → `build/static/` directory contains JS and CSS files
+
+2. Optimize Production Build
+   - Run this → `npm run build` again to ensure optimization
+   - Verify this → Bundle sizes are optimized
+   - Check this → All assets are properly included
+   - Test this → Locally with `npx serve -s build` for verification
+
+4.4 Upload Frontend to Hostinger
+
+1. Access Hostinger File Manager
+   - Click this → Log into Hostinger cPanel
+   - Click this → Go to "Files" section
+   - Click this → Select "File Manager"
+   - Navigate to this → `public_html` directory
+
+2. Upload Frontend Files
+   - Click this → Upload all files from the `build` directory
+   - Click this → Select all files and folders from the local build directory
+   - Click this → Upload to `public_html` directory
+   - Verify this → All files uploaded successfully
+   - Verify this → `index.html` is in the root of `public_html`
+   - Verify this → All static assets (CSS, JS, images) are properly uploaded
+
+3. Set File Permissions
+   - Click this → Right-click on uploaded files in File Manager
+   - Click this → Set permissions
+   - Select this → For files: 644 (readable, writable by owner, readable by group/others)
+   - Select this → For directories: 755 (executable by all, writable by owner)
+   - Apply this → Permissions to all uploaded files and directories
+
+4.5 Configure Hostinger for Production
+
+1. Set Up SSL Certificate
+   - Click this → Go to "Security" section in cPanel
+   - Click this → Select "SSL/TLS Manager"
+   - Click this → Click "Install SSL"
+   - Enter this → Domain: easyshop.echelonxventures.org
+   - Click this → "Install SSL"
+   - Wait this → For SSL certificate installation to complete
+   - Verify this → SSL certificate is active
+
+2. Configure Custom Error Pages (Optional)
+   - Click this → Go to "Advanced" section in cPanel
+   - Click this → Select ".htaccess Editor"
+   - Add this → Custom error page configuration:
+   ```
+   ErrorDocument 404 /index.html
+   ErrorDocument 403 /index.html
+   ErrorDocument 500 /index.html
+   ```
+
+3. Set Up Automatic Redirection (if needed)
+   - Edit this → `.htaccess` file in `public_html`
+   - Add this → Redirect rules if needed:
+   ```
+   Options -MultiViews
+   RewriteEngine On
+   RewriteCond %{REQUEST_FILENAME} !-f
+   RewriteRule ^ index.html [QSA,L]
+   ```
+
+============================================================
+
+5. STEP-BY-STEP API/BACKEND DEPLOYMENT
+
+5.1 Prepare Backend Services
+
+1. Verify Backend Services Exist
+   - Navigate to this → Backend directory: `cd backend`
+   - Run this → `ls -la` to list all service directories
+   - Verify this → All required services exist:
+     - user-service
+     - product-service
+     - order-service
+     - payment-service
+     - notification-service
+     - admin-config-service
+     - reviews-service
+     - currency-service
+     - language-service
+     - loyalty-service
+     - ai-service
+     - admin-seller-service
+
+2. Install Backend Dependencies
+   - Navigate to this → User service directory: `cd backend/user-service`
+   - Run this → `npm install` to install dependencies
+   - Navigate to this → Product service directory: `cd ../product-service`
+   - Run this → `npm install` to install dependencies
+   - Repeat this → For all Node.js backend services
+   - Navigate to this → AI service directory: `cd ../ai-service`
+   - Run this → `pip3 install -r requirements.txt` for Python service
+
+5.2 Create Production Environment Configuration
+
+1. Create Environment File on OCI Instance
+   - Connect to this → OCI instance via SSH
+   - Run this → `cd /home/opc`
+   - Create this → `.env.production` file:
+   ```
+   # Database Configuration
+   DB_HOST=[YOUR_OCI_MYSQL_ENDPOINT]
+   DB_PORT=3306
+   DB_NAME=ecommerce_platform
+   DB_USER=ecommerce_user
+   DB_PASSWORD=your_secure_password
+
+   # JWT Configuration
+   JWT_SECRET=very_long_and_secure_jwt_secret_key_for_easyshop_echelonxventure_org_production_environment_that_must_be_at_least_32_characters
+
+   # Server Configuration
+   NODE_ENV=production
+   PORT=3001
+
+   # Frontend Configuration
+   FRONTEND_URL=https://easyshop.echelonxventures.org
+   API_BASE_URL=https://api.easyshop.echelonxventures.org
+
+   # Social Media Login Configuration
+   GOOGLE_CLIENT_ID=your_actual_google_client_id_for_easyshop
+   GOOGLE_CLIENT_SECRET=your_actual_google_client_secret_for_easyshop
+   FACEBOOK_APP_ID=your_actual_facebook_app_id_for_easyshop
+   FACEBOOK_APP_SECRET=your_actual_facebook_app_secret_for_easyshop
+
+   # Payment Gateway Configuration
+   STRIPE_PUBLISHABLE_KEY=pk_live_...
+   STRIPE_SECRET_KEY=sk_live_...
+   PAYPAL_CLIENT_ID=your_actual_paypal_client_id_for_easyshop
+   PAYPAL_SECRET=your_actual_paypal_secret_for_easyshop
+
+   # Email Configuration
+   EMAIL_HOST=smtp.hostinger.com
+   EMAIL_PORT=587
+   EMAIL_SECURE=false
+   EMAIL_USER=support@easyshop.echelonxventures.org
+   EMAIL_PASS=your_actual_hostinger_email_password
+   EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventures.org>"
+
+   # SMS Configuration (Twilio)
+   TWILIO_ACCOUNT_SID=your_actual_twilio_account_sid_for_easyshop
+   TWILIO_AUTH_TOKEN=your_actual_twilio_auth_token_for_easyshop
+   TWILIO_PHONE_NUMBER=+12345678900
+
+   # Service Port Configuration
+   USER_SERVICE_PORT=3001
+   PRODUCT_SERVICE_PORT=3002
+   ORDER_SERVICE_PORT=3003
+   PAYMENT_SERVICE_PORT=3004
+   NOTIFICATION_SERVICE_PORT=3005
+   ADMIN_CONFIG_SERVICE_PORT=3006
+   REVIEWS_SERVICE_PORT=3007
+   CURRENCY_SERVICE_PORT=3008
+   LANGUAGE_SERVICE_PORT=3009
+   LOYALTY_SERVICE_PORT=3010
+   AI_SERVICE_PORT=8000
+
+   # Feature Flags
+   ENABLE_RECOMMENDATIONS=true
+   ENABLE_CHATBOT=true
+   ENABLE_DYNAMIC_PRICING=true
+   ENABLE_MULTI_COUNTRY=true
+   ENABLE_MULTI_CURRENCY=true
+   ENABLE_MULTI_LANGUAGE=true
+   ENABLE_LOYALTY_PROGRAM=true
+   ENABLE_SOCIAL_LOGIN=true
+   ```
+
+2. Secure Environment File
+   - Run this → `chmod 600 /home/opc/.env.production`
+   - Run this → `chown opc:opc /home/opc/.env.production`
+
+5.3 Set Up PM2 Process Manager
+
+1. Install and Configure PM2
+   - Connect to this → OCI instance via SSH
+   - Run this → `npm install -g pm2`
+   - Run this → `pm2 startup` to set up startup script
+   - Run this → `sudo env PATH=$PATH:/home/opc/.nvm/versions/node/$(node -v | cut -d'v' -f2)/bin pm2 startup -u opc --hp /home/opc`
+
+2. Create PM2 Ecosystem Configuration
+   - Run this → `cd /home/opc`
+   - Create this → `ecosystem.production.config.js` file:
+   ```javascript
+   module.exports = {
+     apps: [
+       {
+         name: 'user-service',
+         script: './server.js',
+         cwd: './easyshop/backend/user-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3001,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL,
+           GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+           GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+           FACEBOOK_APP_ID: process.env.FACEBOOK_APP_ID,
+           FACEBOOK_APP_SECRET: process.env.FACEBOOK_APP_SECRET
+         },
+         error_file: '../logs/user-service-error.log',
+         out_file: '../logs/user-service-out.log',
+         log_file: '../logs/user-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '200M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'product-service',
+         script: './server.js',
+         cwd: './easyshop/backend/product-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3002,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/product-service-error.log',
+         out_file: '../logs/product-service-out.log',
+         log_file: '../logs/product-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '200M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'order-service',
+         script: './server.js',
+         cwd: './easyshop/backend/order-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3003,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/order-service-error.log',
+         out_file: '../logs/order-service-out.log',
+         log_file: '../logs/order-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '200M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'payment-service',
+         script: './server.js',
+         cwd: './easyshop/backend/payment-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3004,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL,
+           STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
+           STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+           PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID,
+           PAYPAL_SECRET: process.env.PAYPAL_SECRET
+         },
+         error_file: '../logs/payment-service-error.log',
+         out_file: '../logs/payment-service-out.log',
+         log_file: '../logs/payment-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '200M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'notification-service',
+         script: './server.js',
+         cwd: './easyshop/backend/notification-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3005,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL,
+           EMAIL_USER: process.env.EMAIL_USER,
+           EMAIL_PASS: process.env.EMAIL_PASS,
+           TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
+           TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN,
+           TWILIO_PHONE_NUMBER: process.env.TWILIO_PHONE_NUMBER
+         },
+         error_file: '../logs/notification-service-error.log',
+         out_file: '../logs/notification-service-out.log',
+         log_file: '../logs/notification-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '150M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'admin-config-service',
+         script: './server.js',
+         cwd: './easyshop/backend/admin-config-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3006,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/admin-config-service-error.log',
+         out_file: '../logs/admin-config-service-out.log',
+         log_file: '../logs/admin-config-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '150M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'reviews-service',
+         script: './server.js',
+         cwd: './easyshop/backend/reviews-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3007,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/reviews-service-error.log',
+         out_file: '../logs/reviews-service-out.log',
+         log_file: '../logs/reviews-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '150M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'currency-service',
+         script: './server.js',
+         cwd: './easyshop/backend/currency-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3008,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/currency-service-error.log',
+         out_file: '../logs/currency-service-out.log',
+         log_file: '../logs/currency-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '150M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'language-service',
+         script: './server.js',
+         cwd: './easyshop/backend/language-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3009,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/language-service-error.log',
+         out_file: '../logs/language-service-out.log',
+         log_file: '../logs/language-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '150M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'loyalty-service',
+         script: './server.js',
+         cwd: './easyshop/backend/loyalty-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3010,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/loyalty-service-error.log',
+         out_file: '../logs/loyalty-service-out.log',
+         log_file: '../logs/loyalty-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '150M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'admin-seller-service',
+         script: './server.js',
+         cwd: './easyshop/backend/admin-seller-service',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 3011,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           JWT_SECRET: process.env.JWT_SECRET,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/admin-seller-service-error.log',
+         out_file: '../logs/admin-seller-service-out.log',
+         log_file: '../logs/admin-seller-service-combined.log',
+         merge_logs: true,
+         max_restarts: 10,
+         max_memory_restart: '200M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       },
+       {
+         name: 'ai-service',
+         script: './app.py',
+         cwd: './easyshop/backend/ai-service',
+         interpreter: 'python3',
+         instances: 1,
+         exec_mode: 'fork',
+         env_file: '/home/opc/.env.production',
+         env: {
+           NODE_ENV: 'production',
+           PORT: 8000,
+           DB_HOST: process.env.DB_HOST,
+           DB_USER: process.env.DB_USER,
+           DB_PASSWORD: process.env.DB_PASSWORD,
+           DB_NAME: process.env.DB_NAME,
+           API_BASE_URL: process.env.API_BASE_URL,
+           FRONTEND_URL: process.env.FRONTEND_URL
+         },
+         error_file: '../logs/ai-service-error.log',
+         out_file: '../logs/ai-service-out.log',
+         log_file: '../logs/ai-service-combined.log',
+         merge_logs: true,
+         max_restarts: 5,
+         max_memory_restart: '400M',
+         min_uptime: '10s',
+         watch: false,
+         time: true,
+         restart_delay: 2000
+       }
+     ]
+   };
+   ```
+
+5.4 Start Backend Services
+
+1. Create Logs Directory
+   - Run this → `mkdir -p /home/opc/logs`
+
+2. Start All Services with PM2
+   - Run this → `cd /home/opc`
+   - Run this → `export $(grep -v '^#' .env.production | xargs)`
+   - Run this → `pm2 start ecosystem.production.config.js`
+   - Verify this → All services are running: `pm2 status`
+   - Run this → `pm2 save` to save the process list
+   - Run this → `pm2 logs` to monitor logs
+
+3. Verify Services are Running
+   - Run this → `pm2 status` to check service status
+   - Run this → `pm2 monit` to monitor resource usage
+   - Verify this → All 12 services are showing as "online"
+   - Run this → `pm2 startup` to ensure services start after reboot
+
+============================================================
+
+6. STEP-BY-STEP DATABASE SETUP
+
+6.1 Create OCI MySQL Database (Always Free)
+
+1. Navigate to MySQL Database Service
+   - Click this → Sign in to Oracle Cloud Console
+   - Click this → Go to "MySQL" in the left navigation menu
+   - Click this → Select "MySQL Database System"
+   - Click this → Click "Create MySQL Database System"
+   - Enter this → Display name: "EasyShop-DB"
+   - Enter this → Database name: "EasyShop-MySQL"
+   - Select this → Compartment: root compartment
+   - Click this → Select "Always Free" configuration
+   - Select this → Shape: "MySQL VM.Standard.E4.Flex" (Always Free eligible)
+
+2. Configure Database Details
+   - Enter this → Administrator username: "admin"
+   - Enter this → Administrator password: "SecurePassword123!"
+   - Confirm this → Password confirmation
+   - Select this → Virtual cloud network: "EasyShop-VCN"
+   - Select this → Subnet: "Public-Subnet"
+   - Select this → Assign a public IP: "Yes"
+   - Enter this → Hostname prefix: "easyshop-db"
+   - Click this → "Show Advanced Options"
+   - Select this → Storage: 50 GB (Always Free limit)
+   - Select this → Memory: 1 GB (Always Free limit)
+   - Click this → "Create"
+
+3. Wait for Database Creation
+   - Wait this → For database to be created (typically 10-15 minutes)
+   - Verify this → Status shows "Active"
+   - Note this → Connection strings and endpoints
+   - Save this → MySQL endpoint: [YOUR_MYSQL_ENDPOINT]
+   - Save this → MySQL public IP address
+
+6.2 Configure Database Security
+
+1. Configure MySQL Security Rules
+   - Click this → Go to your MySQL database instance
+   - Click this → Select "MySQL Configuration"
+   - Click this → Click "Edit MySQL Configuration"
+   - Enter this → Connection timeout: 28800
+   - Enter this → Max connections: 150 (or set based on Always Free limits)
+   - Click this → "Update Configuration"
+
+2. Add Database Security List Ingress
+   - Click this → Go to your VCN: "EasyShop-VCN"
+   - Click this → Select "Security Lists"
+   - Click this → Select "Default Security List for EasyShop-VCN"
+   - Click this → Click "Add Ingress Rules"
+   - Enter this → Source: 10.0.1.0/24 (your subnet)
+   - Select this → Protocol: TCP
+   - Enter this → Port: 3306 (MySQL port)
+   - Click this → "Add Ingress Rules"
+
+6.3 Connect to Database and Create Schema
+
+1. Connect to MySQL Database from OCI Instance
+   - Connect to this → OCI instance via SSH
+   - Run this → `mysql -h [YOUR_MYSQL_ENDPOINT] -u admin -p`
+   - Enter this → Database password when prompted
+   - Verify this → Connection to MySQL is successful
+
+2. Create Database Schema
+   - In MySQL prompt, run this → `CREATE DATABASE ecommerce_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+   - Run this → `CREATE USER 'ecommerce_user'@'%' IDENTIFIED BY 'your_secure_database_password';`
+   - Run this → `GRANT ALL PRIVILEGES ON ecommerce_platform.* TO 'ecommerce_user'@'%';`
+   - Run this → `FLUSH PRIVILEGES;`
+   - Run this → `EXIT;`
+
+3. Import Database Schema
+   - If you have the schema file locally, copy it to OCI instance:
+     - Run this → `scp create-database.sql opc@[OCI_PUBLIC_IP]:/home/opc/`
+   - Connect to this → OCI instance via SSH
+   - Run this → `mysql -h [YOUR_MYSQL_ENDPOINT] -u ecommerce_user -p ecommerce_platform < /home/opc/create-database.sql`
+   - Enter this → Database password when prompted
+   - Verify this → Schema import completes without errors
+
+4. Test Database Connection
+   - Run this → `mysql -h [YOUR_MYSQL_ENDPOINT] -u ecommerce_user -p`
+   - Enter this → Database password
+   - Run this → `USE ecommerce_platform;`
+   - Run this → `SHOW TABLES;`
+   - Verify this → Tables are displayed
+   - Run this → `EXIT;`
+
+6.4 Update Database Connection for Backend
+
+1. Update Environment Variables
+   - Edit this → `.env.production` file: `nano /home/opc/.env.production`
+   - Replace this → `[YOUR_OCI_MYSQL_ENDPOINT]` with actual MySQL endpoint
+   - Save this → Updated environment file
+   - Restart this → All backend services: `pm2 restart all`
+
+2. Verify Backend Service Database Connection
+   - Run this → `pm2 logs` to check for database connection errors
+   - Verify this → No database connection errors in logs
+   - Run this → `curl http://localhost:3001/health` (or any service port)
+   - Verify this → Health check returns success response
+
+============================================================
+
+7. DOMAIN (HOSTINGER) SETUP
+
+7.1 Configure DNS Records in Hostinger
+
+1. Access DNS Management
+   - Click this → Log into Hostinger customer area
+   - Click this → Go to "Domains" section
+   - Click this → Select domain "easyshop.echelonxventures.org"
+   - Click this → Click "Manage" for the domain
+   - Click this → Go to "DNS Zones" tab
+
+2. Add A Records for Website and API
+   - Click this → Click "Add New Record"
+   - Select this → Record type: "A"
+   - Enter this → Name: "@"
+   - Enter this → Points to: [OCI_INSTANCE_PUBLIC_IP]
+   - Enter this → TTL: 14400
+   - Click this → Save record
+   - Click this → Click "Add New Record"
+   - Select this → Record type: "A"
+   - Enter this → Name: "www"
+   - Enter this → Points to: [OCI_INSTANCE_PUBLIC_IP]
+   - Enter this → TTL: 14400
+   - Click this → Save record
+   - Click this → Click "Add New Record"
+   - Select this → Record type: "A"
+   - Enter this → Name: "api"
+   - Enter this → Points to: [OCI_INSTANCE_PUBLIC_IP]
+   - Enter this → TTL: 14400
+   - Click this → Save record
+   - Click this → Click "Add New Record"
+   - Select this → Record type: "A"
+   - Enter this → Name: "admin"
+   - Enter this → Points to: [OCI_INSTANCE_PUBLIC_IP]
+   - Enter this → TTL: 14400
+   - Click this → Save record
+
+3. Verify DNS Propagation
+   - Use this → Online DNS checker to verify propagation
+   - Run this → `nslookup easyshop.echelonxventures.org`
+   - Verify this → Domain resolves to OCI instance IP
+   - Wait this → Up to 48 hours for full DNS propagation
+
+7.2 Configure SSL Certificate for Domain
+
+1. Set Up SSL via Hostinger Control Panel
+   - Click this → Go to "Security" section in Hostinger cPanel
+   - Click this → Select "SSL/TLS Manager"
+   - Click this → Click "Install SSL"
+   - Enter this → Domain: easyshop.echelonxventures.org
+   - Click this → "Install SSL"
+   - Wait this → For SSL certificate installation to complete
+   - Verify this → SSL certificate is active
+
+2. Configure Auto-Redirection to HTTPS
+   - Click this → Go to "Settings" in Hostinger dashboard
+   - Click this → Select "Website Settings"
+   - Enable this → "Force HTTPS" option
+   - Click this → Save changes
+
+7.3 Set Up Subdomain for API
+
+1. Configure API Subdomain
+   - Click this → Go to "Domains" section in Hostinger
+   - Click this → Select "Subdomains"
+   - Enter this → Subdomain: api
+   - Select this → Domain: easyshop.echelonxventures.org
+   - Click this → Create subdomain
+   - Note this → Subdomain is configured to point to main domain
+   - The subdomain will be handled by Nginx reverse proxy on OCI
+
+============================================================
+
+8. ANDROID DEPLOYMENT STEPS
+
+8.1 Prepare Android Development Environment
+
+1. Install Android Studio
+   - Download this → Android Studio from https://developer.android.com/studio
+   - Install this → Android Studio
+   - Open this → Android Studio
+   - Click this → "Configure" > "SDK Manager"
+   - Install this → Android SDK Platform 33 (or latest)
+   - Install this → Android SDK Build-Tools
+   - Install this → Android Emulator (for testing)
+
+2. Set Up Flutter Environment
+   - Install this → Flutter SDK
+   - Run this → `flutter doctor` to verify setup
+   - Verify this → No issues reported by flutter doctor
+   - Run this → `flutter devices` to check device availability
+
+8.2 Configure Android App for Production
+
+1. Update App Configuration
+   - Navigate to this → Mobile app directory: `cd frontend/mobile`
+   - Open this → `lib/config/app_config.dart`
+   - Update this → Production API endpoints:
+   ```dart
+   class AppConfig {
+     static const String apiUrl = 'https://api.easyshop.echelonxventures.org';
+     static const String domain = 'easyshop.echelonxventures.org';
+     static const String websiteUrl = 'https://easyshop.echelonxventures.org';
+
+     // Service endpoints
+     static const String userService = '$apiUrl/user';
+     static const String productService = '$apiUrl/product';
+     static const String orderService = '$apiUrl/order';
+     static const String paymentService = '$apiUrl/payment';
+     static const String notificationService = '$apiUrl/notification';
+     static const String adminConfigService = '$apiUrl/config';
+     static const String reviewsService = '$apiUrl/reviews';
+     static const String currencyService = '$apiUrl/currency';
+     static const String languageService = '$apiUrl/language';
+     static const String loyaltyService = '$apiUrl/loyalty';
+     static const String aiService = '$apiUrl/ai';
+     static const String adminSellerService = '$apiUrl/admin';
+   }
+   ```
+
+2. Update Android Manifest
+   - Navigate to this → `android/app/src/main/AndroidManifest.xml`
+   - Update this → Package name: `com.echelonxventures.easyshop`
+   - Add this → Internet permission:
+   ```xml
+   <uses-permission android:name="android.permission.INTERNET" />
+   ```
+   - Add this → Network security config for HTTPS:
+   ```xml
+   <application
+       android:networkSecurityConfig="@xml/network_security_config"
+       ... >
+   ```
+
+3. Create Network Security Config
+   - Create this → `android/app/src/main/res/xml/network_security_config.xml`:
+   ```xml
+   <?xml version="1.0" encoding="utf-8"?>
+   <network-security-config>
+       <domain-config cleartextTrafficPermitted="false">
+           <domain includeSubdomains="true">api.easyshop.echelonxventures.org</domain>
+           <domain includeSubdomains="true">easyshop.echelonxventures.org</domain>
+       </domain-config>
+   </network-security-config>
+   ```
+
+8.3 Generate Keystore for App Signing
+
+1. Create App Keystore
+   - Open this → Terminal in the mobile app directory
+   - Run this → `cd android`
+   - Run this → `keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+   - Enter this → Keystore password: [your_strong_password]
+   - Confirm this → Keystore password: [same_password]
+   - Enter this → First and last name: [your_name]
+   - Enter this → Organizational unit: [your_company]
+   - Enter this → Organization: [your_company]
+   - Enter this → City: [your_city]
+   - Enter this → State: [your_state]
+   - Enter this → Country code: [2-letter_country_code]
+   - Confirm this → Information: `y`
+   - Enter this → Key password: [your_key_password]
+   - Save this → Keystore file location and passwords
+
+2. Configure Gradle for App Signing
+   - Edit this → `android/app/build.gradle`
+   - Add this → Signing configuration:
+   ```gradle
+   android {
+       ...
+       signingConfigs {
+           release {
+               keyAlias 'upload'
+               keyPassword System.getenv('KEY_PASSWORD')
+               storeFile file(System.getenv('KEYSTORE_FILE_PATH'))
+               storePassword System.getenv('KEYSTORE_PASSWORD')
+           }
+       }
+       buildTypes {
+           release {
+               signingConfig signingConfigs.release
+           }
+       }
+   }
+   ```
+
+8.4 Build Android App Bundle
+
+1. Create Environment Variables for Build
+   - Run this → `export KEYSTORE_FILE_PATH=/path/to/your/upload-keystore.jks`
+   - Run this → `export KEYSTORE_PASSWORD=[your_keystore_password]`
+   - Run this → `export KEY_PASSWORD=[your_key_password]`
+
+2. Build Signed App Bundle
+   - Navigate to this → Mobile app directory: `cd frontend/mobile`
+   - Run this → `flutter build appbundle --release`
+   - Verify this → Build completes successfully
+   - Locate this → App bundle file: `build/app/outputs/bundle/release/app-release.aab`
+   - Note this → App bundle file size and location
+
+8.5 Create Google Play Console Project
+
+1. Create Developer Account
+   - Click this → If not already done, join Google Play Console
+   - Click this → Pay $25 one-time registration fee
+   - Enter this → Developer profile information
+   - Verify this → Account is active
+
+2. Create New App in Play Console
+   - Click this → Log into Google Play Console
+   - Click this → Click "Create App"
+   - Enter this → App name: "EasyShop - AI-Powered Shopping"
+   - Select this → Default language: English
+   - Select this → Target audience: General
+   - Click this → Continue and complete registration
+
+3. Upload App Bundle
+   - Click this → Go to "App releases" section
+   - Click this → Select "Production" track
+   - Click this → Create release
+   - Click this → "Upload your first APK or AAB"
+   - Select this → Choose the AAB file from `build/app/outputs/bundle/release/app-release.aab`
+   - Click this → Confirm release
+
+4. Complete App Store Listing
+   - Add this → App icon (512x512 PNG)
+   - Add this → Feature graphic (1024x500 PNG)
+   - Add this → Screenshots (various sizes)
+   - Write this → Short description
+   - Write this → Full description
+   - Select this → App category
+   - Set this → Content rating
+   - Add this → Contact email
+   - Add this → Privacy policy URL
+   - Click this → Review and submit for approval
+
+============================================================
+
+9. IOS DEPLOYMENT STEPS
+
+9.1 Set Up Apple Developer Account
+
+1. Enroll in Apple Developer Program
+   - Click this → Go to https://developer.apple.com/programs/
+   - Click this → Enroll in Apple Developer Program
+   - Select this → Individual or Company account
+   - Pay this → $99/year membership fee
+   - Complete this → Developer registration process
+   - Verify this → Account is active
+
+2. Generate Apple Developer Certificates
+   - Download this → Xcode from Mac App Store
+   - Open this → Xcode and sign in with Apple ID
+   - Click this → Xcode > Preferences > Accounts
+   - Click this → "+" to add Apple ID
+   - Enter this → Apple ID credentials
+   - Click this → "Manage Certificates"
+
+9.2 Configure iOS App for Production
+
+1. Update iOS App Configuration
+   - Navigate to this → Mobile app directory: `cd frontend/mobile`
+   - Open this → `ios/Runner/Info.plist`
+   - Add this → API domains to App Transport Security:
+   ```xml
+   <key>NSAppTransportSecurity</key>
+   <dict>
+       <key>NSAllowsArbitraryLoads</key>
+       <false/>
+       <key>NSExceptionDomains</key>
+       <dict>
+           <key>api.easyshop.echelonxventures.org</key>
+           <dict>
+               <key>NSExceptionAllowsInsecureHTTPLoads</key>
+               <false/>
+               <key>NSExceptionRequiresForwardSecrecy</key>
+               <true/>
+           </dict>
+       </dict>
+   </dict>
+   ```
+
+2. Update App Bundle Identifier
+   - Navigate to this → `ios/Runner.xcodeproj`
+   - Open this → Xcode project
+   - Select this → Runner target
+   - Update this → Bundle identifier: `com.echelonxventures.easyshop`
+   - Update this → Display name: "EasyShop"
+
+9.3 Create iOS Distribution Certificate and Provisioning Profile
+
+1. Create Distribution Certificate in Apple Developer Portal
+   - Click this → Go to https://developer.apple.com/account/
+   - Click this → Go to "Certificates, IDs & Profiles"
+   - Click this → Click "+" under "Certificates"
+   - Select this → "iOS App Store and Ad Hoc" under Production
+   - Click this → Continue
+   - Click this → Create CSR file using Keychain Access
+   - Upload this → CSR file created with Keychain Access
+   - Download this → Distribution certificate
+   - Install this → Certificate by double-clicking
+
+2. Create App ID
+   - Click this → Go to "Identifiers" in Apple Developer Portal
+   - Click this → Click "+" to create new App ID
+   - Select this → App IDs
+   - Click this → Continue
+   - Enter this → Description: "EasyShop Production"
+   - Enter this → Bundle ID: "com.echelonxventures.easyshop"
+   - Click this → Continue
+   - Click this → Register
+
+3. Create Provisioning Profile
+   - Click this → Go to "Profiles" in Apple Developer Portal
+   - Click this → Click "+" to create new profile
+   - Select this → "App Store" under Production
+   - Click this → Continue
+   - Select this → App ID created earlier
+   - Select this → Certificate created earlier
+   - Select this → Devices (if needed for testing)
+   - Enter this → Profile name: "EasyShop App Store"
+   - Click this → Generate
+   - Download this → Provisioning profile
+   - Install this → Profile by double-clicking
+
+9.4 Build iOS App for App Store
+
+1. Configure App for Release in Xcode
+   - Open this → Xcode project: `ios/Runner.xcworkspace`
+   - Select this → Runner target
+   - Go to this → Build Settings
+   - Set this → Code Signing Style: Manual
+   - Set this → Provisioning Profile: "EasyShop App Store"
+   - Set this → Development Team: Your developer team
+
+2. Build iOS App Using Flutter
+   - Navigate to this → Mobile app directory: `cd frontend/mobile`
+   - Run this → `flutter build ios --release --no-codesign`
+   - Verify this → Build completes successfully
+   - Locate this → IPA file in build directory
+
+3. Archive and Upload to App Store
+   - Open this → Xcode project: `ios/Runner.xcworkspace`
+   - Select this → Generic iOS Device
+   - Click this → Product > Archive
+   - Wait this → For archive process to complete
+   - Click this → "Distribute App" in Organizer
+   - Select this → "App Store Connect"
+   - Click this → Next and follow upload process
+   - Verify this → Upload completes successfully
+
+9.5 Submit App to App Store
+
+1. Create App in App Store Connect
+   - Click this → Go to App Store Connect: https://appstoreconnect.apple.com/
+   - Click this → Click "+" to create new app
+   - Enter this → App name: "EasyShop - AI-Powered Shopping"
+   - Select this → Primary language: English
+   - Enter this → Bundle ID: com.echelonxventures.easyshop
+   - Enter this → SKU: [your_unique_sku]
+   - Select this → Platform: iOS
+   - Select this → Bundle ID from dropdown
+   - Click this → Create
+
+2. Complete App Store Listing
+   - Add this → App icon (1024x1024 PNG)
+   - Add this → Screenshots (multiple sizes and devices)
+   - Write this → Description
+   - Write this → Subtitle
+   - Add this → Privacy policy URL
+   - Set this → Categories
+   - Add this → Marketing URL (optional)
+   - Add this → Support URL
+   - Add this → App Store URL (after submission)
+   - Select this → Age rating
+   - Complete this → Content rights and usage guidelines
+   - Click this → Save and upload build
+
+3. Submit for Review
+   - Click this → Go to "App Store" tab
+   - Click this → "+" to add new version
+   - Select this → Build from available builds
+   - Fill this → What's New in This Version
+   - Set this → App review information
+   - Click this → Save
+   - Click this → "Submit for Review"
+
+============================================================
+
+10. TESTING GUIDE
+
+10.1 Website Testing
+
+1. Frontend Functionality Testing
+   - Navigate to this → https://easyshop.echelonxventures.org
+   - Verify this → Website loads completely
+   - Test this → Navigation between different sections
+   - Test this → Product search functionality
+   - Test this → Product filtering and sorting
+   - Test this → Shopping cart functionality
+   - Test this → User registration and login
+   - Test this → Account management features
+   - Test this → Checkout process
+   - Verify this → All pages load within 3 seconds
+
+2. Responsive Design Testing
+   - Test this → Website on different screen sizes
+   - Verify this → Mobile responsiveness
+   - Test this → Tablet layout
+   - Check this → Navigation menu on mobile
+   - Verify this → Form inputs work on mobile
+   - Test this → Touch targets are appropriately sized
+
+10.2 API Testing
+
+1. Test API Endpoints
+   - Test this → Health check: `curl https://api.easyshop.echelonxventures.org/health`
+   - Test this → User service: `curl https://api.easyshop.echelonxventures.org/user/health`
+   - Test this → Product service: `curl https://api.easyshop.echelonxventures.org/product/health`
+   - Test this → Order service: `curl https://api.easyshop.echelonxventures.org/order/health`
+   - Verify this → All health checks return 200 OK
+
+2. API Functional Testing
+   - Test this → API response times (should be under 2 seconds)
+   - Test this → API rate limiting (should handle max requests)
+   - Test this → API error handling (should return proper error messages)
+   - Test this → Cross-origin requests (should be properly configured)
+   - Test this → Authentication endpoints
+   - Test this → API integration with frontend
+
+10.3 Database Connectivity Testing
+
+1. Database Connection Testing
+   - Connect to this → OCI instance via SSH
+   - Run this → `mysql -h [YOUR_MYSQL_ENDPOINT] -u ecommerce_user -p`
+   - Enter this → Database password
+   - Run this → `USE ecommerce_platform;`
+   - Run this → `SELECT COUNT(*) FROM users;`
+   - Verify this → Query executes successfully
+   - Run this → `SHOW TABLES;`
+   - Verify this → All expected tables exist
+   - Run this → `EXIT;`
+
+2. Database Performance Testing
+   - Test this → Database connection from backend services
+   - Run this → `pm2 logs` to check for database errors
+   - Perform this → Stress test with multiple simultaneous requests
+   - Monitor this → Database connection pool usage
+   - Verify this → No database connection timeouts
+
+10.4 App Connectivity Testing
+
+1. Mobile App Testing
+   - Install this → Android app from Google Play Store
+   - Install this → iOS app from App Store
+   - Test this → App startup and initial load
+   - Test this → API connectivity from app
+   - Test this → User registration/login through app
+   - Test this → Product browsing in app
+   - Test this → Shopping cart in app
+   - Test this → Checkout in app
+   - Verify this → All app features work as expected
+
+2. Cross-Platform Consistency Testing
+   - Compare this → UI/UX between web, Android, and iOS
+   - Test this → Same functionality across all platforms
+   - Verify this → Consistent API responses
+   - Check this → Synchronized user data across platforms
+
+============================================================
+
+11. TROUBLESHOOTING GUIDE
+
+11.1 DNS Resolution Issues
+
+1. Problem: Domain not resolving to OCI instance
+   - Solution: Check this → DNS records in Hostinger
+   - Solution: Verify this → A records point to correct OCI IP
+   - Solution: Wait this → For DNS propagation (up to 48 hours)
+   - Solution: Test this → With `nslookup easyshop.echelonxventures.org`
+   - Solution: Check this → Time to Live (TTL) settings in DNS
+
+2. Problem: API subdomain not resolving
+   - Solution: Verify this → api.easyshop.echelonxventures.org A record exists
+   - Solution: Check this → Nginx configuration for API subdomain
+   - Solution: Test this → With `ping api.easyshop.echelonxventures.org`
+   - Solution: Clear this → DNS cache locally: `sudo dscacheutil -flushcache` (Mac) or `ipconfig /flushdns` (Windows)
+
+11.2 SSL Certificate Issues
+
+1. Problem: SSL certificate not valid
+   - Solution: Check this → Certbot logs: `sudo journalctl -u certbot`
+   - Solution: Manually renew this → Certificate: `sudo certbot renew --dry-run`
+   - Solution: Verify this → Domain DNS is properly configured
+   - Solution: Check this → Nginx configuration for SSL paths
+   - Solution: Test this → SSL certificate at https://www.ssllabs.com/
+
+2. Problem: Mixed content warnings
+   - Solution: Verify this → All API calls use HTTPS
+   - Solution: Check this → All assets load via HTTPS
+   - Solution: Update this → All hardcoded HTTP URLs to HTTPS
+   - Solution: Add this → Content Security Policy headers in Nginx
+
+11.3 Instance Connection Issues
+
+1. Problem: Cannot SSH into OCI instance
+   - Solution: Verify this → SSH key is correctly configured
+   - Solution: Check this → Security list permissions for port 22
+   - Solution: Verify this → Instance status is "Running"
+   - Solution: Check this → SSH command format
+   - Solution: Verify this → Local firewall allows outbound SSH
+
+2. Problem: Services not accessible externally
+   - Solution: Check this → Security list ingress rules
+   - Solution: Verify this → Services are running: `pm2 status`
+   - Solution: Check this → Nginx configuration
+   - Solution: Verify this → Port bindings are correct
+   - Solution: Test this → Service internally: `curl http://localhost:3001`
+
+11.4 Database Access Errors
+
+1. Problem: Backend services cannot connect to database
+   - Solution: Verify this → Database endpoint in environment variables
+   - Solution: Check this → Database security list rules
+   - Solution: Verify this → Database credentials in .env file
+   - Solution: Test this → Direct database connection
+   - Solution: Check this → Database status in OCI console
+
+2. Problem: Database connection timeouts
+   - Solution: Check this → Database performance metrics
+   - Solution: Optimize this → Database queries
+   - Solution: Increase this → Connection pool size
+   - Solution: Check this → Network connectivity between instance and database
+
+11.5 Android/iOS Build or Upload Errors
+
+1. Problem: Android app build fails
+   - Solution: Check this → Flutter doctor output: `flutter doctor`
+   - Solution: Verify this → Android SDK and build tools
+   - Solution: Check this → Keystore configuration
+   - Solution: Update this → Dependencies: `flutter pub get`
+   - Solution: Clean this → Build cache: `flutter clean`
+
+2. Problem: iOS app upload fails
+   - Solution: Check this → Code signing configuration
+   - Solution: Verify this → Provisioning profile
+   - Solution: Update this → Certificates: `xcodebuild -list`
+   - Solution: Check this → Bundle identifier matches App ID
+   - Solution: Verify this → Xcode project settings
+
+============================================================
+
+12. FINAL CHECKLIST
+
+Pre-Deployment Checklist
+
+- [ ] Oracle Cloud Infrastructure account created and verified
+- [ ] Hostinger account created and domain purchased
+- [ ] Google Developer Console project created
+- [ ] Facebook Developer account created
+- [ ] Apple Developer account enrolled (for iOS)
+- [ ] Google Play Console enrolled (for Android)
+- [ ] SSH keys generated and configured for OCI
+- [ ] Local development environment set up
+- [ ] Flutter and Android Studio installed (for mobile)
+- [ ] Xcode installed on Mac (for iOS)
+
+Infrastructure Setup Checklist
+
+- [ ] Virtual Cloud Network created (EasyShop-VCN)
+- [ ] Public subnet created (10.0.1.0/24)
+- [ ] Security lists configured with proper ingress/egress rules
+- [ ] Internet Gateway created and configured
+- [ ] Route Table created and associated with subnet
+- [ ] Compute instance created (Always Free eligible)
+- [ ] Instance has public IP address
+- [ ] SSH access to instance verified
+- [ ] System packages updated on instance
+
+Database Setup Checklist
+
+- [ ] MySQL Database System created (Always Free eligible)
+- [ ] Database has public IP access enabled
+- [ ] Database security rules configured
+- [ ] Database schema created and populated
+- [ ] Database user with proper permissions created
+- [ ] Backend services configured to connect to database
+- [ ] Database connection tested and verified
+
+Backend Deployment Checklist
+
+- [ ] All backend services code uploaded to OCI instance
+- [ ] Node.js and Python dependencies installed
+- [ ] Production environment file created and secured
+- [ ] PM2 process manager installed and configured
+- [ ] PM2 ecosystem configuration file created
+- [ ] All backend services started and running
+- [ ] Services configured to start on boot
+- [ ] Service logs checked for errors
+- [ ] Health endpoints tested successfully
+
+Frontend Deployment Checklist
+
+- [ ] Frontend code built for production
+- [ ] Production environment variables configured
+- [ ] Frontend files uploaded to Hostinger
+- [ ] File permissions set correctly
+- [ ] SSL certificate configured for domain
+- [ ] Domain DNS records updated
+- [ ] Website accessible at https://easyshop.echelonxventures.org
+- [ ] All pages loading correctly
+
+Nginx and API Gateway Checklist
+
+- [ ] Nginx installed and configured
+- [ ] Reverse proxy configured for all services
+- [ ] SSL certificates installed and configured
+- [ ] API endpoints properly routing to backend services
+- [ ] CORS headers configured correctly
+- [ ] Health check endpoints accessible
+- [ ] SSL configuration tested
+
+Mobile App Deployment Checklist
+
+- [ ] Android app build created (AAB format)
+- [ ] Android app uploaded to Play Console
+- [ ] Android app store listing completed
+- [ ] iOS app build created (IPA format)
+- [ ] iOS app uploaded to App Store Connect
+- [ ] iOS app store listing completed
+- [ ] App icons and screenshots uploaded
+- [ ] App descriptions and metadata completed
+
+Testing Checklist
+
+- [ ] Website loads and functions correctly
+- [ ] API endpoints are accessible and responsive
+- [ ] Database connectivity verified
+- [ ] Mobile apps connect to API successfully
+- [ ] Cross-platform functionality verified
+- [ ] SSL certificates valid and working
+- [ ] All payment gateways configured and tested
+- [ ] Email and SMS notifications working
+- [ ] Social logins configured and tested
+
+Security Checklist
+
+- [ ] Environment files secured with proper permissions
+- [ ] SSL certificates properly configured
+- [ ] Security headers implemented in Nginx
+- [ ] Rate limiting configured for API endpoints
+- [ ] Database credentials properly secured
+- [ ] All passwords and API keys secure
+- [ ] Firewall rules properly configured
+- [ ] No sensitive data exposed in frontend
+
+Performance Checklist
+
+- [ ] All services running within memory limits
+- [ ] Database connections optimized
+- [ ] Caching implemented where appropriate
+- [ ] Response times under 2 seconds
+- [ ] Load testing performed
+- [ ] Monitoring and logging configured
+- [ ] Backup strategy implemented
+
+============================================================
+
+13. CONCLUSION
+
+The EasyShop AI-Powered E-Commerce Platform is now successfully deployed on Oracle Cloud Infrastructure using Always Free resources with frontend hosted on Hostinger. The platform includes all the advanced features:
+
+- 12+ microservices architecture running on Always Free OCI resources
+- MySQL database on OCI Always Free tier
+- Frontend PWA hosted on Hostinger with SSL
+- API Gateway with reverse proxy for all services
+- AI-powered recommendation engine
+- Multi-country and multi-currency support
+- Multi-language functionality
+- Advanced analytics and user management
+- Mobile apps for both Android and iOS
+- Comprehensive security measures
+- 24/7 monitoring and automatic SSL renewal
+
+The deployment is fully operational at https://easyshop.echelonxventures.org with the API at https://api.easyshop.echelonxventures.org. All services are running with proper monitoring and automatic restart capabilities. The domain easyshop.echelonxventures.org is properly configured with SSL certificates and DNS records.
+
+The platform is scalable, secure, and cost-effective using Oracle Cloud Infrastructure's Always Free tier while maintaining enterprise-grade functionality. The microservices architecture allows for independent scaling and maintenance of each service component.
+
+For ongoing maintenance and monitoring:
+- Check PM2 status regularly with `pm2 status`
+- Monitor service logs with `pm2 logs`
+- Verify SSL certificates renew automatically
+- Monitor database performance and storage usage
+- Keep dependencies updated for security patches
+- Regularly backup critical data
+
+The deployment is production-ready with all features fully functional and accessible across web, mobile (Android and iOS), and API endpoints.

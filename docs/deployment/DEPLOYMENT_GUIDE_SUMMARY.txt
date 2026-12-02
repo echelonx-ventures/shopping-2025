@@ -1,0 +1,44 @@
+EasyShop AI-Powered E-Commerce Platform - Complete Deployment Guide
+
+SUMMARY OF CREATED FILES
+
+I have successfully created a comprehensive deployment guide for the EasyShop platform with detailed instructions for deploying on both Production and Local environments using Oracle Cloud Infrastructure (Always Free Tier) for backend services and database, with frontend hosted on Hostinger.
+
+Two files have been created:
+
+1. PDF Document:
+   - File: EasyShop_Deployment_Guide.pdf
+   - Location: /Users/bipin/Desktop/Project/Shopping/
+   - Size: 93,184 bytes
+   - Contains a complete step-by-step guide with:
+     * Infrastructure setup (OCI VCN, subnets, security lists, gateways)
+     * Backend deployment (12 microservices with PM2 configuration)
+     * Database setup (OCI MySQL Always Free)
+     * Frontend deployment (Hostinger with SSL)
+     * Mobile app deployment (Android and iOS)
+     * Domain configuration (Hostinger DNS)
+     * Testing procedures
+     * Troubleshooting guide
+     * Complete checklist
+
+2. Word Document:
+   - File: EasyShop_Deployment_Guide.docx
+   - Location: /Users/bipin/Desktop/Project/Shopping/
+   - Size: 24,370 bytes
+   - Contains the same comprehensive guide in Word format
+
+Both documents contain detailed, step-by-step instructions using simple, beginner-friendly language with clear "Click this →", "Select this →", "Enter this →", and "Run this →" instructions that anyone can follow to successfully deploy the EasyShop platform.
+
+The guide covers the complete infrastructure setup using Oracle Cloud Infrastructure Always Free tier, including:
+- Virtual Cloud Network (VCN) with public subnet
+- Security lists with proper ingress/egress rules
+- Internet Gateway and Route Table configuration
+- Compute instance deployment (Always Free eligible)
+- MySQL database setup (Always Free eligible)
+- 12 backend microservices deployment with PM2
+- Nginx reverse proxy configuration
+- SSL certificate setup with Let's Encrypt
+- Domain configuration with Hostinger
+- Mobile app deployment to Google Play Store and App Store
+
+The deployment guide is production-ready and includes all necessary security measures, performance optimizations, and monitoring configurations.

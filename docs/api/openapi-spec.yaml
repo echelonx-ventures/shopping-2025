@@ -1,0 +1,1136 @@
+# OpenAPI 3.0 Specification for AI-Powered E-Commerce Platform
+
+openapi: 3.0.0
+info:
+  title: AI-Powered E-Commerce Platform API
+  description: Comprehensive API for the AI-Powered E-Commerce Platform with microservices architecture
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@ecommerce-platform.com
+
+servers:
+  - url: https://api.your-domain.com
+    description: Production server
+  - url: https://staging-api.your-domain.com
+    description: Staging server
+
+paths:
+  # User Service Endpoints
+  /api/user/register:
+    post:
+      summary: Register a new user
+      tags:
+        - User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "User registered successfully"
+                  user_id:
+                    type: integer
+                    example: 123
+                  token:
+                    type: string
+                    example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/user/login:
+    post:
+      summary: Login user
+      tags:
+        - User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: "user@example.com"
+                password:
+                  type: string
+                  format: password
+                  example: "secure_password"
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Login successful"
+                  token:
+                    type: string
+                    example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/user/profile:
+    get:
+      summary: Get user profile
+      tags:
+        - User
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      summary: Update user profile
+      tags:
+        - User
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first_name:
+                  type: string
+                  example: "Jane"
+                last_name:
+                  type: string
+                  example: "Smith"
+                phone:
+                  type: string
+                  example: "+0987654321"
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Profile updated successfully"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # Product Service Endpoints
+  /api/product:
+    get:
+      summary: Get all products with filtering
+      tags:
+        - Product
+      parameters:
+        - $ref: '#/components/parameters/CategoryId'
+        - $ref: '#/components/parameters/MinPrice'
+        - $ref: '#/components/parameters/MaxPrice'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/SortBy'
+        - $ref: '#/components/parameters/Order'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+    post:
+      summary: Create a new product (seller/admin only)
+      tags:
+        - Product
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Product created successfully"
+                  prod_id:
+                    type: integer
+                    example: 123
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/product/{prod_id}:
+    get:
+      summary: Get product by ID
+      tags:
+        - Product
+      parameters:
+        - $ref: '#/components/parameters/ProdId'
+      responses:
+        '200':
+          description: Product retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Update product (seller/admin only)
+      tags:
+        - Product
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProdId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductUpdate'
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      summary: Delete product (seller/admin only)
+      tags:
+        - Product
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ProdId'
+      responses:
+        '200':
+          description: Product deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Product deleted successfully"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Order Service Endpoints
+  /api/order:
+    post:
+      summary: Create a new order
+      tags:
+        - Order
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreate'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Order created successfully"
+                  order_id:
+                    type: integer
+                    example: 456
+                  order_number:
+                    type: string
+                    example: "ORD202312010001"
+                  total_amount:
+                    type: number
+                    format: float
+                    example: 199.98
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/order/my-orders:
+    get:
+      summary: Get user's orders
+      tags:
+        - Order
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User's orders retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderSummary'
+
+  /api/order/{order_id}:
+    get:
+      summary: Get order details by ID
+      tags:
+        - Order
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Order details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Payment Service Endpoints
+  /api/payment/process:
+    post:
+      summary: Process payment for an order
+      tags:
+        - Payment
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - order_id
+                - payment_method
+              properties:
+                order_id:
+                  type: integer
+                  example: 456
+                payment_method:
+                  type: string
+                  example: "credit_card"
+      responses:
+        '200':
+          description: Payment processed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Payment processed successfully"
+                  payment_id:
+                    type: string
+                    example: "txn_123456789"
+                  payment_status:
+                    type: string
+                    example: "completed"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # AI Service Endpoints
+  /api/ai/recommendations:
+    post:
+      summary: Get product recommendations
+      tags:
+        - AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: integer
+                  example: 123
+                session_id:
+                  type: string
+                  example: "session_123"
+                limit:
+                  type: integer
+                  example: 10
+      responses:
+        '200':
+          description: Recommendations retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recommendations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recommendation'
+
+  /api/ai/chat:
+    post:
+      summary: Chat with AI assistant
+      tags:
+        - AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_input
+              properties:
+                user_input:
+                  type: string
+                  example: "What products do you have?"
+                user_id:
+                  type: integer
+                  example: 123
+                session_id:
+                  type: string
+                  example: "session_123"
+      responses:
+        '200':
+          description: Chat response retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  response:
+                    type: string
+                    example: "We have a wide range of products..."
+                  intent:
+                    type: string
+                    example: "product_inquiry"
+
+  # Admin/Seller Service Endpoints
+  /api/admin/dashboard:
+    get:
+      summary: Get dashboard statistics
+      tags:
+        - Admin
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard statistics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/admin/seller/products:
+    get:
+      summary: Get seller's products
+      tags:
+        - Seller
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Seller's products retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      summary: Create product for seller
+      tags:
+        - Seller
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Product created successfully"
+                  prod_id:
+                    type: integer
+                    example: 123
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ProdId:
+      name: prod_id
+      in: path
+      required: true
+      description: Product ID
+      schema:
+        type: integer
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      description: Order ID
+      schema:
+        type: integer
+    CategoryId:
+      name: category_id
+      in: query
+      description: Filter by category ID
+      schema:
+        type: integer
+    MinPrice:
+      name: min_price
+      in: query
+      description: Minimum price filter
+      schema:
+        type: number
+        format: float
+    MaxPrice:
+      name: max_price
+      in: query
+      description: Maximum price filter
+      schema:
+        type: number
+        format: float
+    Search:
+      name: search
+      in: query
+      description: Search term for product name/description
+      schema:
+        type: string
+    SortBy:
+      name: sort_by
+      in: query
+      description: Sort field
+      schema:
+        type: string
+        enum: [name, price, rating, created_at]
+      default: created_at
+    Order:
+      name: order
+      in: query
+      description: Sort order
+      schema:
+        type: string
+        enum: [ASC, DESC]
+      default: DESC
+    Page:
+      name: page
+      in: query
+      description: Page number
+      schema:
+        type: integer
+      default: 1
+    Limit:
+      name: limit
+      in: query
+      description: Items per page
+      schema:
+        type: integer
+      default: 20
+
+  schemas:
+    User:
+      type: object
+      properties:
+        user_id:
+          type: integer
+          example: 123
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+        first_name:
+          type: string
+          example: "John"
+        last_name:
+          type: string
+          example: "Doe"
+        phone:
+          type: string
+          example: "+1234567890"
+        user_type:
+          type: string
+          enum: [customer, seller, admin, support]
+          example: "customer"
+        is_active:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+          example: "2023-01-01T12:00:00Z"
+      required:
+        - user_id
+        - email
+        - first_name
+        - last_name
+        - user_type
+
+    UserRegistration:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: "user@example.com"
+        password:
+          type: string
+          format: password
+          example: "secure_password"
+        first_name:
+          type: string
+          example: "John"
+        last_name:
+          type: string
+          example: "Doe"
+        phone:
+          type: string
+          example: "+1234567890"
+        user_type:
+          type: string
+          enum: [customer, seller]
+          example: "customer"
+      required:
+        - email
+        - password
+        - first_name
+        - last_name
+
+    Product:
+      type: object
+      properties:
+        prod_id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "iPhone 15 Pro"
+        description:
+          type: string
+          example: "Latest Apple iPhone..."
+        price:
+          type: number
+          format: float
+          example: 999.99
+        sale_price:
+          type: number
+          format: float
+          example: 949.99
+        stock_quantity:
+          type: integer
+          example: 50
+        category_id:
+          type: integer
+          example: 3
+        category_name:
+          type: string
+          example: "Smartphones"
+        rating:
+          type: number
+          format: float
+          example: 4.8
+        num_reviews:
+          type: integer
+          example: 42
+        is_active:
+          type: boolean
+          example: true
+        is_featured:
+          type: boolean
+          example: true
+        primary_image:
+          type: string
+          example: "https://example.com/image.jpg"
+        created_at:
+          type: string
+          format: date-time
+          example: "2023-01-01T12:00:00Z"
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+      required:
+        - prod_id
+        - name
+        - price
+        - stock_quantity
+
+    ProductCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "New Product"
+        description:
+          type: string
+          example: "Product description"
+        price:
+          type: number
+          format: float
+          example: 99.99
+        stock_quantity:
+          type: integer
+          example: 100
+        category_id:
+          type: integer
+          example: 1
+        short_description:
+          type: string
+          example: "Short description"
+        sale_price:
+          type: number
+          format: float
+          example: 89.99
+        sku:
+          type: string
+          example: "NEW-PROD-001"
+        is_featured:
+          type: boolean
+          example: false
+        is_active:
+          type: boolean
+          example: true
+      required:
+        - name
+        - price
+        - stock_quantity
+        - category_id
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Updated Product Name"
+        price:
+          type: number
+          format: float
+          example: 89.99
+        stock_quantity:
+          type: integer
+          example: 80
+        category_id:
+          type: integer
+          example: 2
+        is_featured:
+          type: boolean
+          example: true
+        is_active:
+          type: boolean
+          example: true
+
+    ProductImage:
+      type: object
+      properties:
+        image_url:
+          type: string
+          example: "https://example.com/image1.jpg"
+        alt_text:
+          type: string
+          example: "Front view"
+        is_primary:
+          type: boolean
+          example: true
+
+    OrderCreate:
+      type: object
+      properties:
+        billing_address_id:
+          type: integer
+          example: 123
+        shipping_address_id:
+          type: integer
+          example: 123
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              prod_id:
+                type: integer
+                example: 1
+              quantity:
+                type: integer
+                example: 2
+        payment_method:
+          type: string
+          example: "credit_card"
+        coupon_code:
+          type: string
+          example: "SAVE10"
+      required:
+        - items
+
+    Order:
+      type: object
+      properties:
+        order_id:
+          type: integer
+          example: 456
+        order_number:
+          type: string
+          example: "ORD202312010001"
+        order_status:
+          type: string
+          enum: [pending, confirmed, processing, shipped, delivered, cancelled, refunded]
+          example: "delivered"
+        payment_status:
+          type: string
+          enum: [pending, paid, failed, refunded]
+          example: "paid"
+        total_amount:
+          type: number
+          format: float
+          example: 199.98
+        created_at:
+          type: string
+          format: date-time
+          example: "2023-12-01T10:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2023-12-05T14:30:00Z"
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+
+    OrderSummary:
+      type: object
+      properties:
+        order_id:
+          type: integer
+          example: 456
+        order_number:
+          type: string
+          example: "ORD202312010001"
+        order_status:
+          type: string
+          enum: [pending, confirmed, processing, shipped, delivered, cancelled, refunded]
+          example: "delivered"
+        payment_status:
+          type: string
+          enum: [pending, paid, failed, refunded]
+          example: "paid"
+        total_amount:
+          type: number
+          format: float
+          example: 199.98
+        created_at:
+          type: string
+          format: date-time
+          example: "2023-12-01T10:00:00Z"
+        item_count:
+          type: integer
+          example: 2
+
+    OrderItem:
+      type: object
+      properties:
+        item_id:
+          type: integer
+          example: 789
+        prod_id:
+          type: integer
+          example: 1
+        quantity:
+          type: integer
+          example: 2
+        unit_price:
+          type: number
+          format: float
+          example: 99.99
+        total_price:
+          type: number
+          format: float
+          example: 199.98
+        product_name:
+          type: string
+          example: "iPhone 15 Pro"
+        product_image:
+          type: string
+          example: "https://example.com/image.jpg"
+
+    Payment:
+      type: object
+      properties:
+        payment_id:
+          type: integer
+          example: 101
+        amount:
+          type: number
+          format: float
+          example: 199.98
+        payment_method:
+          type: string
+          example: "credit_card"
+        payment_status:
+          type: string
+          enum: [pending, completed, failed, refunded]
+          example: "completed"
+        transaction_id:
+          type: string
+          example: "txn_123456789"
+        created_at:
+          type: string
+          format: date-time
+          example: "2023-12-01T10:05:00Z"
+
+    Recommendation:
+      type: object
+      properties:
+        prod_id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "iPhone 15 Pro"
+        price:
+          type: number
+          format: float
+          example: 999.99
+        score:
+          type: number
+          format: float
+          example: 0.95
+        reason:
+          type: string
+          example: "Users with similar preferences bought this"
+
+    Pagination:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        total_pages:
+          type: integer
+          example: 5
+        total_items:
+          type: integer
+          example: 100
+        items_per_page:
+          type: integer
+          example: 20
+
+    DashboardStats:
+      type: object
+      properties:
+        userCounts:
+          type: array
+          items:
+            type: object
+            properties:
+              user_type:
+                type: string
+                example: "customer"
+              count:
+                type: integer
+                example: 100
+        orderCounts:
+          type: array
+          items:
+            type: object
+            properties:
+              order_status:
+                type: string
+                example: "delivered"
+              count:
+                type: integer
+                example: 50
+        totalRevenue:
+          type: number
+          format: float
+          example: 125430
+        totalOrders:
+          type: integer
+          example: 1242
+        totalProducts:
+          type: integer
+          example: 3421
+        monthlyRevenue:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                example: "2023-10"
+              revenue:
+                type: number
+                format: float
+                example: 21000
+
+  responses:
+    BadRequest:
+      description: Bad request - Invalid input parameters
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Invalid input parameters"
+    Unauthorized:
+      description: Unauthorized - Authentication required
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Access token is required"
+    Forbidden:
+      description: Forbidden - Insufficient privileges
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Access denied. Insufficient privileges."
+    NotFound:
+      description: Not found - Resource not found
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Resource not found"
+    Conflict:
+      description: Conflict - Resource already exists
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: "Resource already exists"
+
+tags:
+  - name: User
+    description: User registration, login, and profile management
+  - name: Product
+    description: Product catalog and management
+  - name: Order
+    description: Order processing and management
+  - name: Payment
+    description: Payment processing
+  - name: AI
+    description: AI-powered features (recommendations, chatbot)
+  - name: Admin
+    description: Administrative functions
+  - name: Seller
+    description: Seller-specific functions

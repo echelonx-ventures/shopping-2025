@@ -1,0 +1,60 @@
+{
+  "name": "easyshop-platform",
+  "version": "2.0.0",
+  "description": "AI-Powered E-Commerce Platform - Complete microservices implementation for easyshop.echelonxventures.org",
+  "main": "index.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && concurrently \"npm run dev:user\" \"npm run dev:product\" \"npm run dev:order\" \"npm run dev:payment\" \"npm run dev:notification\" \"npm run dev:ai\" \"npm run dev:admin\"",
+    "dev:frontend": "cd frontend/web && npm start",
+    "build": "cd frontend/web && npm run build",
+    "test": "npm run test --workspaces",
+    "test:backend": "cd backend && npm test",
+    "test:frontend": "cd frontend/web && npm test",
+    "deploy:local": "./deployment/scripts/deploy-local.sh",
+    "deploy:production": "echo 'For production deployment, follow the manual process in docs/deployment/production-guide.md'",
+    "health:check": "node scripts/health-check.js",
+    "docs:generate": "echo 'Documentation available in docs/'"
+  },
+  "keywords": [
+    "ecommerce",
+    "ai",
+    "ml",
+    "microservices",
+    "oracle-cloud",
+    "hostinger",
+    "always-free",
+    "easyshop",
+    "easyshop.echelonxventures.org",
+    "futuristic",
+    "scalable"
+  ],
+  "author": "AI-Powered E-Commerce Development Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-username/easyshop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-username/easyshop/issues"
+  },
+  "homepage": "https://easyshop.echelonxventures.org",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "workspaces": [
+    "frontend/web",
+    "backend/*-service"
+  ],
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  },
+  "dependencies": {
+    "axios": "^1.5.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "mysql2": "^3.6.0",
+    "nodemon": "^3.0.1",
+    "pm2": "^5.3.0"
+  }
+}

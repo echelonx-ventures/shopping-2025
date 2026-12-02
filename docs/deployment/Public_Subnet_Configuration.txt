@@ -1,0 +1,201 @@
+OCI (Always Free) INFRASTRUCTURE SETUP - PUBLIC SUBNET CONFIGURATION
+
+TABLE OF CONTENTS
+
+1. Access VCN for Public Subnet Creation
+2. Create Public Subnet
+3. Configure Public Subnet Properties
+4. Configure Network Security for Public Subnet
+5. Verify Public Subnet Configuration
+
+============================================================
+
+1. ACCESS VCN FOR PUBLIC SUBNET CREATION
+
+1.1 Sign in to Oracle Cloud Console
+- Click this → Go to https://cloud.oracle.com
+- Enter this → Your Oracle Cloud account email in the email field
+- Click this → Click "Next" button
+- Enter this → Your Oracle Cloud account password in the password field
+- Click this → Click "Sign In" button
+
+1.2 Navigate to Virtual Cloud Networks
+- Click this → Click the "Navigation Menu" icon (three horizontal lines) in the top-left corner
+- Click this → Click "Networking" in the main navigation menu
+- Click this → Click "Virtual Cloud Networks" from the submenu
+- Click this → You'll be on the VCN dashboard page
+
+1.3 Select Your VCN
+- Check this → Verify your VCN appears in the list (e.g., "EasyShop-VCN")
+- Click this → Click on the VCN name to access its configuration page
+- Verify this → Check that you're on the VCN details page
+- Check this → Verify VCN status shows as "Available"
+
+============================================================
+
+2. CREATE PUBLIC SUBNET
+
+2.1 Access Subnets Section
+- Click this → On the VCN page, locate and click "Subnets" in the left navigation panel
+- Click this → You'll be on the Subnets management page
+- Check this → Verify the page shows subnets for your specific VCN
+
+2.2 Initiate Public Subnet Creation
+- Click this → Click "Create Subnet" button at the top of the page
+- Wait this → Wait for the subnet creation form to appear
+- Verify this → Check that you're on the "Create Subnet" form
+
+2.3 Configure Basic Public Subnet Properties
+- Enter this → Name: "EasyShop-Public-Subnet" in the Name field
+- Select this → Subnet Type: "Regional" from the dropdown (select Regional for high availability)
+- Select this → Availability Domain: "No preference" from the dropdown (selects automatically across all ADs)
+- Enter this → IPv4 CIDR Block: "10.0.1.0/24" in the CIDR block field
+- Verify this → Confirm the CIDR block follows the format xxx.xxx.xxx.0/24
+- Check this → Verify the CIDR block is within your VCN's CIDR range (10.0.0.0/16 by default)
+
+2.4 Configure Route Table for Public Subnet
+- Click this → Click the dropdown for "Route Table" field
+- Select this → Route Table: "Default Route Table for [Your-VCN-Name]" from the dropdown
+- Verify this → Check that the route table is available
+- Note this → If you have custom route tables, select the appropriate one that routes to Internet Gateway
+
+2.5 Configure Security Lists for Public Subnet
+- Click this → Click the dropdown for "Security Lists" field
+- Select this → Security List: "Default Security List for [Your-VCN-Name]" from the dropdown
+- Verify this → Check that the security list is available
+- Note this → If you have custom security lists, select the appropriate one
+- Check this → Verify the security list has rules for internet access
+
+2.6 Set Public Subnet Properties
+- Select this → "Public Subnet" option (ensure the "Use a public subnet" checkbox is checked)
+- Verify this → Check that "Public Subnet" is selected
+- Note this → This enables internet access for instances in this subnet
+
+2.7 Complete Public Subnet Creation
+- Click this → Click "Create Subnet" button at the bottom of the form
+- Wait this → Wait for subnet creation process (typically 1-2 minutes)
+- Verify this → Check that subnet status shows as "Available"
+- Note this → Note down the Public Subnet OCID for future reference
+
+============================================================
+
+3. CONFIGURE PUBLIC SUBNET PROPERTIES
+
+3.1 Access Public Subnet Details
+- Click this → Click on the Public Subnet name you just created ("EasyShop-Public-Subnet")
+- Verify this → Check that you're on the Public Subnet details page
+- Check this → Verify subnet name matches what you entered
+
+3.2 Verify Public Subnet Basic Properties
+- Check this → Verify Name: "EasyShop-Public-Subnet"
+- Check this → Verify Subnet Type: "Regional"
+- Check this → Verify CIDR Block: "10.0.1.0/24"
+- Check this → Verify VCN: The VCN you created (e.g., "EasyShop-VCN")
+- Check this → Verify Compartment: Correct compartment is selected
+- Check this → Verify State: "Available"
+
+3.3 Verify Public Subnet Network Configuration
+- Check this → Verify Route Table is correctly assigned
+- Check this → Verify Security List is correctly assigned
+- Check this → Verify DHCP Options: Default DHCP options for VCN
+- Check this → Verify DNS Label: Auto-generated or as entered
+- Check this → Verify IPv6 CIDR Block: None (unless configured)
+
+3.4 Review Public Subnet Security Settings
+- Check this → Verify the subnet has access to the correct security list
+- Verify this → Confirm the security list allows necessary inbound/outbound traffic
+- Check this → Verify the subnet has internet gateway access (if needed)
+
+============================================================
+
+4. CONFIGURE NETWORK SECURITY FOR PUBLIC SUBNET
+
+4.1 Access Security List for Public Subnet
+- Click this → On the Public Subnet page, click "Security Lists" in the left navigation panel
+- Click this → Click on the security list assigned to your Public Subnet (typically "Default Security List...")
+- Click this → You'll be on the Security List configuration page
+
+4.2 Configure Ingress Rules for Public Subnet
+- Click this → Locate the "Ingress Security Rules" section
+- Click this → Click "Add Ingress Rules" button
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field (for internet access)
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "22" in the destination port range field (SSH access)
+- Enter this → Description: "Allow SSH from internet" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.3 Add HTTP Ingress Rule for Public Subnet
+- Click this → Click "Add Ingress Rules" button again
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "80" in the destination port range field (HTTP)
+- Enter this → Description: "Allow HTTP from internet" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.4 Add HTTPS Ingress Rule for Public Subnet
+- Click this → Click "Add Ingress Rules" button again
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "443" in the destination port range field (HTTPS)
+- Enter this → Description: "Allow HTTPS from internet" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.5 Add Additional Service Ingress Rules (if needed)
+- Click this → Click "Add Ingress Rules" button for additional services
+- Enter this → Source Type: "CIDR" in the source type dropdown
+- Enter this → Source CIDR: "0.0.0.0/0" in the source CIDR field
+- Select this → IP Protocol: "TCP" from the protocol dropdown
+- Enter this → Source Port Range: "All" in the source port range field
+- Enter this → Destination Port Range: "[Your-Service-Port]" in the destination port range field
+- Enter this → Description: "Allow [Your-Service-Name]" in the description field
+- Click this → Click "Add Ingress Rules" button
+
+4.6 Configure Egress Rules for Public Subnet
+- Click this → Locate the "Egress Security Rules" section
+- Click this → Click "Add Egress Rules" button
+- Enter this → Destination Type: "CIDR" in the destination type dropdown
+- Enter this → Destination CIDR: "0.0.0.0/0" in the destination CIDR field (for internet access)
+- Select this → IP Protocol: "All Protocols" from the protocol dropdown
+- Enter this → Description: "Allow all outbound traffic" in the description field
+- Click this → Click "Add Egress Rules" button
+
+============================================================
+
+5. VERIFY PUBLIC SUBNET CONFIGURATION
+
+5.1 Verify Public Subnet Status
+- Click this → Navigate back to the Public Subnet details page
+- Check this → Verify subnet state shows as "Available"
+- Check this → Verify all basic properties are correct
+- Verify this → Confirm subnet is properly configured for public access
+
+5.2 Test Internet Access from Public Subnet Instance (if applicable)
+- Click this → Create a compute instance in the Public Subnet (if not already done)
+- Connect to this → SSH into the instance in the Public Subnet
+- Run this → `ping 8.8.8.8` to test internet connectivity
+- Verify this → You should receive replies from Google DNS (public connectivity works)
+- Run this → `exit` to disconnect from the instance
+
+5.3 Document Public Subnet Configuration Values
+- Save this → Public Subnet Name: "EasyShop-Public-Subnet"
+- Save this → Public Subnet OCID: [OCID value from subnet details page]
+- Save this → Public Subnet CIDR Block: "10.0.1.0/24"
+- Save this → Associated VCN: [Your VCN Name]
+- Save this → Associated Route Table: [Route Table Name]
+- Save this → Associated Security List: [Security List Name]
+- Save this → Public IP Assignment: Enabled
+
+CONCLUSION:
+
+Your Public Subnet is now properly configured with:
+- Proper CIDR block assignment (10.0.1.0/24)
+- Internet access through route table
+- Security rules for necessary ports
+- Public IP address assignment capability
+- All required network properties verified

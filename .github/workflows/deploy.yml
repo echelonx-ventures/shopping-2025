@@ -1,0 +1,180 @@
+name: Deploy E-Commerce Platform
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: |
+        cd backend/user-service && npm install && cd ../..
+        cd backend/product-service && npm install && cd ../..
+        cd backend/order-service && npm install && cd ../..
+        cd backend/payment-service && npm install && cd ../..
+        cd backend/notification-service && npm install && cd ../..
+        cd backend/admin-seller-service && npm install && cd ../..
+        cd frontend/web && npm install && cd ../..
+    
+    - name: Run tests
+      run: |
+        cd backend/user-service && npm test && cd ../..
+        cd backend/product-service && npm test && cd ../..
+        cd backend/order-service && npm test && cd ../..
+        cd backend/payment-service && npm test && cd ../..
+        cd frontend/web && npm test -- --passWithNoTests && cd ../..
+    
+    - name: Run linting
+      run: |
+        cd frontend/web && npm run lint && cd ../..
+
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Setup Docker Buildx
+      uses: docker/setup-buildx-action@v2
+    
+    - name: Login to DockerHub
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    
+    - name: Build and push User Service
+      uses: docker/build-push-action@v4
+      with:
+        context: ./backend/user-service
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-user-service:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push Product Service
+      uses: docker/build-push-action@v4
+      with:
+        context: ./backend/product-service
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-product-service:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push Order Service
+      uses: docker/build-push-action@v4
+      with:
+        context: ./backend/order-service
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-order-service:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push Payment Service
+      uses: docker/build-push-action@v4
+      with:
+        context: ./backend/payment-service
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-payment-service:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push Notification Service
+      uses: docker/build-push-action@v4
+      with:
+        context: ./backend/notification-service
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-notification-service:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push Admin/Seller Service
+      uses: docker/build-push-action@v4
+      with:
+        context: ./backend/admin-seller-service
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-admin-seller-service:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push AI Service
+      uses: docker/build-push-action@v4
+      with:
+        context: ./backend/ai-service
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-ai-service:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+    
+    - name: Build and push Frontend
+      uses: docker/build-push-action@v4
+      with:
+        context: ./frontend/web
+        push: true
+        tags: ${{ secrets.DOCKER_USERNAME }}/ecommerce-frontend:latest
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Deploy to OCI
+      uses: appleboy/ssh-action@v0.1.5
+      with:
+        host: ${{ secrets.HOST }}
+        username: ${{ secrets.USERNAME }}
+        key: ${{ secrets.SSH_PRIVATE_KEY }}
+        script: |
+          # Pull the latest images
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-user-service:latest
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-product-service:latest
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-order-service:latest
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-payment-service:latest
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-notification-service:latest
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-admin-seller-service:latest
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-ai-service:latest
+          docker pull ${{ secrets.DOCKER_USERNAME }}/ecommerce-frontend:latest
+          
+          # Update environment variables
+          export DB_HOST=${{ secrets.DB_HOST }}
+          export DB_USER=${{ secrets.DB_USER }}
+          export DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+          export DB_NAME=${{ secrets.DB_NAME }}
+          export JWT_SECRET=${{ secrets.JWT_SECRET }}
+          
+          # Stop current services
+          docker-compose -f /home/runner/ecommerce-platform/deployment/docker/docker-compose.yml down
+          
+          # Start new services
+          docker-compose -f /home/runner/ecommerce-platform/deployment/docker/docker-compose.yml up -d
+          
+          # Check if services are running
+          sleep 30
+          docker-compose -f /home/runner/ecommerce-platform/deployment/docker/docker-compose.yml ps

@@ -1,0 +1,48 @@
+# Euron Code (local memory and findings; rules and commands stay in git)
+.euron/cache/
+.euron/knowledge/
+.euron/security/
+.euron/settings.local.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.key.pub
+id_rsa*
+ssh-*
+credentials.json
+
+# Backups (auto-generated)
+*.bak
+
+# Large binaries (keep in docs/ only)
+*.docx
+*.pdf
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Logs
+*.log
+logs/
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.vercel/
+npm-debug.log*
+yarn-error.log*
+*.tsbuildinfo
