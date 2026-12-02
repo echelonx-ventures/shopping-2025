@@ -12,7 +12,8 @@ import './App.css';
 import SellerNavbar from './components/SellerNavbar';
 import SellerFooter from './components/SellerFooter';
 import SellerDashboard from './pages/seller/Dashboard';
-import ProductManagement from './pages/seller/ProductManagement';
+import ProductList from './pages/seller/ProductList';
+import AddProduct from './pages/seller/AddProduct';
 import OrderManagement from './pages/seller/OrderManagement';
 import Analytics from './pages/seller/Analytics';
 import Profile from './pages/seller/Profile';
@@ -78,7 +79,8 @@ function SellerLayout() {
       <main style={{ minHeight: '70vh', paddingTop: '20px' }}>
         <Routes>
           <Route path="/seller" element={<SellerDashboard />} />
-          <Route path="/seller/products" element={<ProductManagement />} />
+          <Route path="/seller/products/add" element={<AddProduct />} />
+          <Route path="/seller/products" element={<ProductList />} />
           <Route path="/seller/orders" element={<OrderManagement />} />
           <Route path="/seller/analytics" element={<Analytics />} />
           <Route path="/seller/profile" element={<Profile />} />
