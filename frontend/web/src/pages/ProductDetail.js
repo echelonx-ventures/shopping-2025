@@ -5,6 +5,7 @@ import { Container, Grid, Typography, Button, Card, CardMedia, CardContent, Box,
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchProductById } from '../store/slices/productSlice';
 import { addToCart } from '../store/slices/cartSlice';
+import Reviews from './Reviews';
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -147,86 +148,9 @@ const ProductDetail = () => {
         </Grid>
       </Grid>
       
-      {/* Related Products */}
+      {/* Reviews */}
       <Box sx={{ mt: 6 }}>
-        <Typography variant="h5" gutterBottom>
-          You might also like
-        </Typography>
-        <Grid container spacing={3} sx={{ mt: 1 }}>
-          {/* Related products would be loaded here in a real implementation */}
-          <Grid item xs={12} sm={6} md={4} lg={3}>
-            <Card>
-              <CardMedia
-                component="img"
-                height="200"
-                image="/placeholder-product.jpg"
-                alt="Related product"
-              />
-              <CardContent>
-                <Typography gutterBottom variant="h6" component="div">
-                  Related Product 1
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  $49.99
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={12} sm={6} md={4} lg={3}>
-            <Card>
-              <CardMedia
-                component="img"
-                height="200"
-                image="/placeholder-product.jpg"
-                alt="Related product"
-              />
-              <CardContent>
-                <Typography gutterBottom variant="h6" component="div">
-                  Related Product 2
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  $79.99
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={12} sm={6} md={4} lg={3}>
-            <Card>
-              <CardMedia
-                component="img"
-                height="200"
-                image="/placeholder-product.jpg"
-                alt="Related product"
-              />
-              <CardContent>
-                <Typography gutterBottom variant="h6" component="div">
-                  Related Product 3
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  $129.99
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid item xs={12} sm={6} md={4} lg={3}>
-            <Card>
-              <CardMedia
-                component="img"
-                height="200"
-                image="/placeholder-product.jpg"
-                alt="Related product"
-              />
-              <CardContent>
-                <Typography gutterBottom variant="h6" component="div">
-                  Related Product 4
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  $29.99
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+        <Reviews productId={product.prod_id} />
       </Box>
     </Container>
   );
