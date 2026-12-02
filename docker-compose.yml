@@ -316,7 +316,7 @@ services:
       - API_BASE_URL=${API_BASE_URL:-https://api.easyshop.echelonxventures.org}
       - FRONTEND_URL=${FRONTEND_URL:-https://easyshop.echelonxventures.org}
     ports:
-      - "3011:3006"
+      - "3011:3011"
     depends_on:
       - mysql  # Remove this for production deployment
     networks:

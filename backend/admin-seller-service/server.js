@@ -9,7 +9,7 @@ const helmet = require('helmet');
 require('dotenv').config();
 
 const app = express();
-const PORT = process.env.PORT || 3006;
+const PORT = process.env.PORT || 3011;
 
 // Middleware
 app.use(helmet());

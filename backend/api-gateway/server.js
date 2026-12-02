@@ -47,8 +47,8 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
-// Parse JSON bodies
-app.use(express.json());
+// Parse JSON bodies with size limit
+app.use(express.json({ limit: '10kb' }));
 
 // JWT validation middleware
 const validateJWT = (req, res, next) => {
@@ -87,7 +87,7 @@ const SERVICES = {
   language: process.env.LANGUAGE_SERVICE_URL || 'http://localhost:3009',
   loyalty: process.env.LOYALTY_SERVICE_URL || 'http://localhost:3010',
   ai: process.env.AI_SERVICE_URL || 'http://localhost:8000',
-  adminSeller: process.env.ADMIN_SELLER_SERVICE_URL || 'http://localhost:3006'
+  adminSeller: process.env.ADMIN_SELLER_SERVICE_URL || 'http://localhost:3011'
 };
 
 // Create proxy middlewares for each service
