@@ -1,19 +1,36 @@
 // pages/ProductList.js
-import React, { useEffect, useState } from 'react';
-import { Container, Grid, Typography, Card, CardMedia, CardContent, CardActions, Button, Box, Pagination, TextField, FormControl, InputLabel, Select, MenuItem } from '@mui/material';
+import React, { useEffect, useState, useCallback } from 'react';
+import { Container, Grid, Typography, Card, CardMedia, CardContent, CardActions, Button, Box, Pagination, TextField, FormControl, InputLabel, Select, MenuItem, Chip, InputAdornment, Slider, Checkbox, Rating } from '@mui/material';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { fetchProducts } from '../store/slices/productSlice';
+import SearchIcon from '@mui/icons-material/Search';
+import debounce from 'lodash/debounce';
 
 const ProductList = () => {
   const dispatch = useDispatch();
   const { products, loading, error, pagination } = useSelector(state => state.products);
-  
+
   const [page, setPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [sortBy, setSortBy] = useState('created_at');
   const [order, setOrder] = useState('DESC');
+  const [priceRange, setPriceRange] = useState([0, 10000]);
+  const [inStockOnly, setInStockOnly] = useState(false);
+
+  // Debounce search input
+  const debouncedSearch = useCallback(
+    debounce((value) => setSearch(value), 300),
+    []
+  );
+
+  const handleSearchChange = (e) => {
+    const value = e.target.value;
+    setSearchTerm(value);
+    debouncedSearch(value);
+  };
 
   useEffect(() => {
     dispatch(fetchProducts({
@@ -21,28 +38,44 @@ const ProductList = () => {
       search,
       category_id: category,
       sort_by: sortBy,
-      order
+      order,
+      min_price: priceRange[0],
+      max_price: priceRange[1],
+      in_stock: inStockOnly,
     }));
-  }, [dispatch, page, search, category, sortBy, order]);
+  }, [dispatch, page, search, category, sortBy, order, priceRange, inStockOnly]);
 
   const handlePageChange = (event, value) => {
     setPage(value);
   };
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [search, category, sortBy, order, priceRange, inStockOnly]);
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Typography variant="h4" component="h1" gutterBottom>
         Products
       </Typography>
-      
-      {/* Filters */}
-      <Box sx={{ mb: 3, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+
+      {/* Search & Filters */}
+      <Box sx={{ mb: 3, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
         <TextField
-          label="Search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          label="Search products..."
+          value={searchTerm}
+          onChange={handleSearchChange}
           variant="outlined"
           size="small"
+          sx={{ flex: 1, minWidth: 200 }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon />
+              </InputAdornment>
+            ),
+          }}
         />
         <FormControl size="small" sx={{ minWidth: 120 }}>
           <InputLabel>Category</InputLabel>
@@ -56,7 +89,7 @@ const ProductList = () => {
             <MenuItem value="2">Computers</MenuItem>
             <MenuItem value="3">Smartphones</MenuItem>
             <MenuItem value="4">Cameras</MenuItem>
-            <MenuItem value="5">Home & Garden</MenuItem>
+            <MenuItem value="5">Home &amp; Garden</MenuItem>
             <MenuItem value="6">Furniture</MenuItem>
             <MenuItem value="7">Kitchen</MenuItem>
           </Select>
@@ -85,14 +118,67 @@ const ProductList = () => {
             <MenuItem value="DESC">Descending</MenuItem>
           </Select>
         </FormControl>
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Checkbox
+            checked={inStockOnly}
+            onChange={(e) => setInStockOnly(e.target.checked)}
+            size="small"
+          />
+          <Typography variant="body2">In Stock Only</Typography>
+        </Box>
       </Box>
-      
+
+      {/* Price Range Slider */}
+      <Box sx={{ mb: 3, px: 2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+          <Typography variant="body2" fontWeight="bold">Price Range</Typography>
+          <Typography variant="body2" color="text.secondary">
+            ${priceRange[0]} - ${priceRange[1]}
+          </Typography>
+        </Box>
+        <Slider
+          value={priceRange}
+          onChange={(_, val) => setPriceRange(val)}
+          valueLabelDisplay="auto"
+          valueLabelFormat={(val) => `$${val}`}
+          min={0}
+          max={10000}
+          step={10}
+          getAriaLabel={() => 'Price range'}
+        />
+      </Box>
+
+      {/* Active Filters */}
+      {(search || category || inStockOnly || priceRange[0] > 0 || priceRange[1] < 10000) && (
+        <Box sx={{ mb: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          {search && (
+            <Chip label={`Search: "${search}"`} onDelete={() => { setSearch(''); setSearchTerm(''); }} size="small" />
+          )}
+          {category && (
+            <Chip label="Category" onDelete={() => setCategory('')} size="small" />
+          )}
+          {inStockOnly && (
+            <Chip label="In Stock Only" onDelete={() => setInStockOnly(false)} size="small" />
+          )}
+          {(priceRange[0] > 0 || priceRange[1] < 10000) && (
+            <Chip label={`$${priceRange[0]} - $${priceRange[1]}`} onDelete={() => setPriceRange([0, 10000])} size="small" />
+          )}
+        </Box>
+      )}
+
       {loading ? (
-        <Typography>Loading products...</Typography>
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+          <Typography>Loading products...</Typography>
+        </Box>
       ) : error ? (
         <Typography color="error">Error: {error}</Typography>
       ) : (
         <>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {products.length} product{products.length !== 1 ? 's' : ''} found
+            {pagination && pagination.total_pages > 1 && ` — Page ${pagination.current_page} of ${pagination.total_pages}`}
+          </Typography>
+
           <Grid container spacing={3}>
             {products.map(product => (
               <Grid item xs={12} sm={6} md={4} lg={3} key={product.prod_id}>
@@ -107,10 +193,18 @@ const ProductList = () => {
                     <Typography gutterBottom variant="h6" component="div">
                       {product.name}
                     </Typography>
+                    {product.rating > 0 && (
+                      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+                        <Rating value={product.rating} size="small" readOnly precision={0.5} />
+                        <Typography variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+                          ({product.review_count || 0})
+                        </Typography>
+                      </Box>
+                    )}
                     <Typography variant="body2" color="text.secondary">
                       ${product.price?.toFixed(2)}
                       {product.sale_price && product.sale_price < product.price && (
-                        <Typography component="span" color="error" sx={{ ml: 1 }}>
+                        <Typography component="span" color="error" sx={{ ml: 1, fontWeight: 'bold' }}>
                           Sale: ${product.sale_price.toFixed(2)}
                         </Typography>
                       )}
@@ -120,9 +214,9 @@ const ProductList = () => {
                     </Typography>
                   </CardContent>
                   <CardActions>
-                    <Button 
-                      size="small" 
-                      component={Link} 
+                    <Button
+                      size="small"
+                      component={Link}
                       to={`/products/${product.prod_id}`}
                     >
                       View Details
@@ -132,16 +226,32 @@ const ProductList = () => {
               </Grid>
             ))}
           </Grid>
-          
+
           {/* Pagination */}
-          {pagination.total_pages > 1 && (
+          {pagination && pagination.total_pages > 1 && (
             <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
               <Pagination
                 count={pagination.total_pages}
                 page={pagination.current_page}
                 onChange={handlePageChange}
                 color="primary"
+                showFirst
+                showLast
               />
+            </Box>
+          )}
+
+          {products.length === 0 && !loading && (
+            <Box sx={{ textAlign: 'center', py: 4 }}>
+              <Typography variant="h6" color="text.secondary">
+                No products found matching your filters
+              </Typography>
+              <Button
+                onClick={() => { setSearch(''); setSearchTerm(''); setCategory(''); setPriceRange([0, 10000]); setInStockOnly(false); }}
+                sx={{ mt: 2 }}
+              >
+                Clear All Filters
+              </Button>
             </Box>
           )}
         </>
