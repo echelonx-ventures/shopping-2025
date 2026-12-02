@@ -6,6 +6,15 @@ This document provides comprehensive API documentation for the AI-Powered E-Comm
 
 ## Base URLs
 
+### Production
+- **API Gateway**: `https://api.easyshop.echelonxventures.org`
+- **User Service**: `https://api.easyshop.echelonxventures.org/api/user`
+- **Product Service**: `https://api.easyshop.echelonxventures.org/api/product`
+- **Order Service**: `https://api.easyshop.echelonxventures.org/api/order`
+- **Payment Service**: `https://api.easyshop.echelonxventures.org/api/payment`
+- **AI/ML Service**: `https://api.easyshop.echelonxventures.org/api/ai`
+
+### Local Development
 - **User Service**: `http://localhost:3001`
 - **Product Service**: `http://localhost:3002`
 - **Order Service**: `http://localhost:3003`

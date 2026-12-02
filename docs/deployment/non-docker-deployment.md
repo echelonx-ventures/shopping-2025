@@ -141,7 +141,7 @@ GRANT ALL PRIVILEGES ON ecommerce_platform.* TO 'ecommerce_user'@'%';
 FLUSH PRIVILEGES;
 
 # Import schema from project
-wget https://raw.githubusercontent.com/your-username/easyshop/master/database/schema/create-database.sql
+wget https://raw.githubusercontent.com/echelonx-ventures/shopping-2025/master/database/schema/create-database.sql
 mysql -h [MYSQL_ENDPOINT] -u ecommerce_user -p ecommerce_platform < create-database.sql
 ```
 
@@ -150,7 +150,7 @@ mysql -h [MYSQL_ENDPOINT] -u ecommerce_user -p ecommerce_platform < create-datab
 ### 5.1 Clone the Repository
 ```bash
 cd /home/opc
-git clone https://github.com/your-username/easyshop.git
+git clone https://github.com/echelonx-ventures/shopping-2025.git
 cd easyshop
 ```
 

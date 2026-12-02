@@ -1,5 +1,35 @@
 # EasyShop - AI-Powered E-Commerce Platform
 
+**Repository**: [https://github.com/echelonx-ventures/shopping-2025](https://github.com/echelonx-ventures/shopping-2025)
+
+## 🚀 Quick Start
+
+```bash
+# Prerequisites: Node 18+, MySQL 8+, Docker (optional)
+
+# 1. Clone
+git clone https://github.com/echelonx-ventures/shopping-2025.git
+cd shopping-2025
+
+# 2. Install dependencies
+npm install
+
+# 3. Set up environment
+cp .env.example .env
+# Edit .env with your DB credentials and API keys
+
+# 4. Run database migrations
+node database/run-migrations.js
+
+# 5. Seed sample data
+node database/run-seeds.js
+
+# 6. Start development servers
+npm run dev
+
+# 7. Open http://localhost:3000
+```
+
 ## 🌐 Live Demo
 **Website**: [https://easyshop.echelonxventures.org](https://easyshop.echelonxventures.org)  
 **API**: [https://api.easyshop.echelonxventures.org](https://api.easyshop.echelonxventures.org)  

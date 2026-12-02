@@ -72,8 +72,8 @@ sudo systemctl enable docker
 #### Install Git and Clone Repository
 ```bash
 sudo yum install -y git
-git clone https://github.com/your-username/ecommerce-platform.git
-cd ecommerce-platform
+git clone https://github.com/echelonx-ventures/shopping-2025.git
+cd shopping-2025
 ```
 
 ### 2. Environment Configuration
@@ -164,15 +164,15 @@ Expected services to be running:
 sudo yum install -y certbot
 
 # Obtain SSL certificate (run on an instance with port 80 accessible)
-sudo certbot certonly --standalone -d your-domain.com --email your-email@example.com --agree-tos
+sudo certbot certonly --standalone -d easyshop.echelonxventures.org --email admin@echelonxventures.org --agree-tos
 ```
 
 #### Update Nginx Configuration with SSL
 Update the nginx configuration to include SSL certificates:
 ```bash
 sudo mkdir -p /etc/nginx/ssl
-sudo cp /etc/letsencrypt/live/your-domain.com/fullchain.pem /etc/nginx/ssl/
-sudo cp /etc/letsencrypt/live/your-domain.com/privkey.pem /etc/nginx/ssl/
+sudo cp /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem /etc/nginx/ssl/
+sudo cp /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem /etc/nginx/ssl/
 ```
 
 ## Monitoring and Observability

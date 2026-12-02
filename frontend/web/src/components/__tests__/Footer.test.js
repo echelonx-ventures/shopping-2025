@@ -1,0 +1,113 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { BrowserRouter } from 'react-router-dom';
+import Footer from '../Footer';
+
+/* ── MUI icon mocks ───────────────────────────────── */
+jest.mock('@mui/icons-material', () => {
+  const R = require('react');
+  const names = [
+    'Facebook','Twitter','Instagram','YouTube',
+    'Email','Phone','LocationOn','AccessTime',
+  ];
+  const m = {};
+  names.forEach((n) => {
+    m[n] = ({ className }) => R.createElement('span', { className, 'data-icon': n });
+  });
+  return m;
+});
+
+/* ── MUI component mocks ──────────────────────────── */
+jest.mock('@mui/material', () => {
+  const real = jest.requireActual('@mui/material');
+  const R = require('react');
+
+  const wrap = (tag) => {
+    return function MuiMock(props) {
+      const { children, className, variant, ...rest } = props;
+      return R.createElement(tag, {
+        className,
+        'data-variant': variant,
+        ...rest,
+      }, children);
+    };
+  };
+
+  const textWrap = (tag) => {
+    return function MuiText(props) {
+      const { children, className, variant, component, to, ...rest } = props;
+      if (component && to) {
+        return R.createElement('a', {
+          className,
+          'data-variant': variant,
+          href: to,
+          ...rest,
+        }, children);
+      }
+      return R.createElement(tag, {
+        className,
+        'data-variant': variant,
+        ...rest,
+      }, children);
+    };
+  };
+
+  return {
+    ...real,
+    Container: wrap('div'),
+    Grid: wrap('div'),
+    Typography: textWrap('span'),
+    Box: wrap('div'),
+    TextField: wrap('input'),
+    Button: wrap('button'),
+    Chip: wrap('span'),
+    List: wrap('ul'),
+    ListItem: wrap('li'),
+    ListItemIcon: wrap('span'),
+    ListItemText: function({ primary, secondary, className }) {
+      return R.createElement('span', { className }, primary || secondary || '');
+    },
+    Divider: wrap('hr'),
+    InputAdornment: wrap('span'),
+    IconButton: wrap('button'),
+    Link: wrap('a'),
+    Paper: wrap('div'),
+    useScrollTrigger: () => false,
+    AppBar: wrap('header'),
+    Toolbar: wrap('div'),
+  };
+});
+
+/* ── Wrapper ──────────────────────────────────────── */
+const Wrapper = ({ children }) =>
+  React.createElement(BrowserRouter, null, children);
+
+/* ── Tests ────────────────────────────────────────── */
+describe('Footer', () => {
+  it('renders the EasyShop brand', () => {
+    render(React.createElement(Footer), { wrapper: Wrapper });
+    expect(screen.getByText('EasyShop')).toBeInTheDocument();
+  });
+
+  it('renders copyright text', () => {
+    render(React.createElement(Footer), { wrapper: Wrapper });
+    const year = new Date().getFullYear();
+    expect(screen.getByText(new RegExp('\u00A9 ' + year + ' EasyShop\\. All rights reserved\\.','i'))).toBeInTheDocument();
+  });
+
+  it('renders newsletter subscribe form', () => {
+    render(React.createElement(Footer), { wrapper: Wrapper });
+    expect(screen.getByPlaceholderText('Enter your email')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Subscribe/i })).toBeInTheDocument();
+  });
+
+  it('has multiple link sections', () => {
+    render(React.createElement(Footer), { wrapper: Wrapper });
+    expect(screen.getByText('Quick Links')).toBeInTheDocument();
+    expect(screen.getByText('Customer Service')).toBeInTheDocument();
+    expect(screen.getByText('Categories')).toBeInTheDocument();
+    const contacts = screen.getAllByText('Contact');
+    expect(contacts.length).toBeGreaterThanOrEqual(1);
+  });
+});

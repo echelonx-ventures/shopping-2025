@@ -155,7 +155,7 @@ sudo usermod -aG docker opc
 cd /home/opc
 
 # Download database schema
-wget https://raw.githubusercontent.com/your-username/easyshop/main/database/schema/create-database-with-domain.sql
+wget https://raw.githubusercontent.com/echelonx-ventures/shopping-2025/main/database/schema/create-database-with-domain.sql
 
 # Import database schema and sample data
 mysql -h [MYSQL_ENDPOINT] -u admin -p -e "CREATE DATABASE ecommerce_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
@@ -175,7 +175,7 @@ FLUSH PRIVILEGES;
 
 ```bash
 cd /home/opc
-git clone https://github.com/your-username/easyshop.git
+git clone https://github.com/echelonx-ventures/shopping-2025.git
 cd easyshop
 ```
 

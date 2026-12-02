@@ -134,7 +134,7 @@ USE ecommerce_platform;
 
 ```bash
 cd /home/opc
-git clone https://github.com/your-username/ecommerce-platform.git
+git clone https://github.com/echelonx-ventures/shopping-2025.git
 cd ecommerce-platform
 ```
 
@@ -305,7 +305,7 @@ http {
     # API Gateway
     server {
         listen 80;
-        server_name your-domain.com www.your-domain.com;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org;
 
         # Redirect to HTTPS
         return 301 https://$server_name$request_uri;
@@ -313,7 +313,7 @@ http {
 
     server {
         listen 443 ssl http2;
-        server_name your-domain.com www.your-domain.com;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org;
 
         ssl_certificate /etc/nginx/ssl/your-certificate.crt;
         ssl_certificate_key /etc/nginx/ssl/your-private.key;
@@ -391,12 +391,12 @@ npm run build
 Create .env file for the frontend:
 
 ```env
-REACT_APP_API_BASE_URL=https://api.your-domain.com
-REACT_APP_USER_SERVICE=https://api.your-domain.com/api/user
-REACT_APP_PRODUCT_SERVICE=https://api.your-domain.com/api/product
-REACT_APP_ORDER_SERVICE=https://api.your-domain.com/api/order
-REACT_APP_PAYMENT_SERVICE=https://api.your-domain.com/api/payment
-REACT_APP_AI_SERVICE=https://api.your-domain.com/api/ai
+REACT_APP_API_BASE_URL=https://api.easyshop.echelonxventures.org
+REACT_APP_USER_SERVICE=https://api.easyshop.echelonxventures.org/api/user
+REACT_APP_PRODUCT_SERVICE=https://api.easyshop.echelonxventures.org/api/product
+REACT_APP_ORDER_SERVICE=https://api.easyshop.echelonxventures.org/api/order
+REACT_APP_PAYMENT_SERVICE=https://api.easyshop.echelonxventures.org/api/payment
+REACT_APP_AI_SERVICE=https://api.easyshop.echelonxventures.org/api/ai
 ```
 
 ### 5. SSL/HTTPS Configuration
@@ -411,7 +411,7 @@ REACT_APP_AI_SERVICE=https://api.your-domain.com/api/ai
 sudo yum install -y certbot
 
 # Get certificate (use standalone method if nginx is not running)
-sudo certbot certonly --standalone -d your-domain.com -d www.your-domain.com
+sudo certbot certonly --standalone -d easyshop.echelonxventures.org -d www.easyshop.echelonxventures.org
 ```
 
 #### 5.2 Configure SSL in Nginx
@@ -419,8 +419,8 @@ sudo certbot certonly --standalone -d your-domain.com -d www.your-domain.com
 Update nginx.conf with SSL paths:
 
 ```nginx
-ssl_certificate /etc/letsencrypt/live/your-domain.com/fullchain.pem;
-ssl_certificate_key /etc/letsencrypt/live/your-domain.com/privkey.pem;
+ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
 ```
 
 ### 6. Domain Configuration

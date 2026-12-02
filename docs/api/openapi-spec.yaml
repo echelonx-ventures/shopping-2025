@@ -10,9 +10,9 @@ info:
     email: support@ecommerce-platform.com
 
 servers:
-  - url: https://api.your-domain.com
+  - url: https://api.easyshop.echelonxventures.org
     description: Production server
-  - url: https://staging-api.your-domain.com
+  - url: https://staging-api.easyshop.echelonxventures.org
     description: Staging server
 
 paths:

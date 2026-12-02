@@ -336,7 +336,7 @@ SSL Certificate Tools
 1. Clone the Repository
    - Open this → Terminal on your local machine
    - Navigate to this → Desired directory: `cd /path/to/your/projects`
-   - Run this → `git clone https://github.com/your-username/easyshop.git`
+   - Run this → `git clone https://github.com/echelonx-ventures/shopping-2025.git`
    - Navigate to this → Repository directory: `cd easyshop`
    - Run this → `ls -la` to verify repository contents
 

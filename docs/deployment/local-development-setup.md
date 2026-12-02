@@ -22,7 +22,7 @@ mkdir ~/easyshop-platform
 cd ~/easyshop-platform
 
 # Clone the repository
-git clone https://github.com/your-username/easyshop.git .
+git clone https://github.com/echelonx-ventures/shopping-2025.git .
 ```
 
 ## Step 2: Database Setup
@@ -943,7 +943,7 @@ Follow the same steps as local deployment, but with production environment varia
 ```bash
 # In your OCI instance
 cd /home/opc
-git clone https://github.com/your-username/easyshop.git
+git clone https://github.com/echelonx-ventures/shopping-2025.git
 cd easyshop
 
 # Install dependencies for all services

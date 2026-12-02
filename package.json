@@ -33,10 +33,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-username/easyshop.git"
+    "url": "git+https://github.com/echelonx-ventures/shopping-2025.git"
   },
   "bugs": {
-    "url": "https://github.com/your-username/easyshop/issues"
+    "url": "https://github.com/echelonx-ventures/shopping-2025/issues"
   },
   "homepage": "https://easyshop.echelonxventures.org",
   "engines": {

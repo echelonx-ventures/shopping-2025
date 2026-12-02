@@ -94,7 +94,7 @@ sudo yum groupinstall -y "Development Tools"
 
 ```bash
 cd /home/opc
-git clone https://github.com/your-username/easyshop.git
+git clone https://github.com/echelonx-ventures/shopping-2025.git
 cd easyshop
 ```
 
