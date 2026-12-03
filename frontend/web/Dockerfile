@@ -10,7 +10,8 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci
+# No per-package lockfile (the root npm workspace owns package-lock.json)
+RUN npm install --no-audit --no-fund
 
 # Copy source code
 COPY . .

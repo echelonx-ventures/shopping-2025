@@ -19,9 +19,10 @@ services:
   # API Gateway (Entry point for all API requests)
   # ============================================================
   api-gateway:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/api-gateway:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/api-gateway
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: api-gateway/Dockerfile
     container_name: easyshop_api_gateway
     restart: unless-stopped
     environment:
@@ -40,7 +41,9 @@ services:
       - RATE_LIMIT_WINDOW_MS=900000
       - RATE_LIMIT_MAX_REQUESTS=100
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -54,9 +57,10 @@ services:
   # User Service (Authentication, profiles, OAuth)
   # ============================================================
   user-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/user-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/user-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: user-service/Dockerfile
     container_name: easyshop_user_service
     restart: unless-stopped
     environment:
@@ -76,6 +80,10 @@ services:
       - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET}
       - REDIS_HOST=${REDIS_HOST}
       - REDIS_PORT=${REDIS_PORT}
+    ports:
+      - "127.0.0.1:3001:3001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -89,9 +97,10 @@ services:
   # Product Service (Catalog, inventory, categories)
   # ============================================================
   product-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/product-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/product-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: product-service/Dockerfile
     container_name: easyshop_product_service
     restart: unless-stopped
     environment:
@@ -107,6 +116,10 @@ services:
       - FRONTEND_URL=https://easyshop.echelonxventures.org
       - REDIS_HOST=${REDIS_HOST}
       - REDIS_PORT=${REDIS_PORT}
+    ports:
+      - "127.0.0.1:3002:3002"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -120,9 +133,10 @@ services:
   # Order Service (Orders, cart, fulfillment)
   # ============================================================
   order-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/order-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/order-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: order-service/Dockerfile
     container_name: easyshop_order_service
     restart: unless-stopped
     environment:
@@ -136,6 +150,10 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - API_BASE_URL=https://api.easyshop.echelonxventures.org
       - FRONTEND_URL=https://easyshop.echelonxventures.org
+    ports:
+      - "127.0.0.1:3003:3003"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -149,9 +167,10 @@ services:
   # Payment Service (Stripe, PayPal, webhooks)
   # ============================================================
   payment-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/payment-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/payment-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: payment-service/Dockerfile
     container_name: easyshop_payment_service
     restart: unless-stopped
     environment:
@@ -171,6 +190,10 @@ services:
       - PAYPAL_CLIENT_ID=${PAYPAL_CLIENT_ID}
       - PAYPAL_SECRET=${PAYPAL_SECRET}
       - PAYPAL_WEBHOOK_ID=${PAYPAL_WEBHOOK_ID}
+    ports:
+      - "127.0.0.1:3004:3004"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -184,9 +207,10 @@ services:
   # Notification Service (Email, SMS, push)
   # ============================================================
   notification-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/notification-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/notification-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: notification-service/Dockerfile
     container_name: easyshop_notification_service
     restart: unless-stopped
     environment:
@@ -209,6 +233,10 @@ services:
       - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
       - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
       - FCM_SERVER_KEY=${FCM_SERVER_KEY}
+    ports:
+      - "127.0.0.1:3005:3005"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -222,9 +250,10 @@ services:
   # Reviews Service (Product reviews, ratings)
   # ============================================================
   reviews-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/reviews-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/reviews-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: reviews-service/Dockerfile
     container_name: easyshop_reviews_service
     restart: unless-stopped
     environment:
@@ -238,6 +267,10 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - API_BASE_URL=https://api.easyshop.echelonxventures.org
       - FRONTEND_URL=https://easyshop.echelonxventures.org
+    ports:
+      - "127.0.0.1:3007:3007"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -251,9 +284,10 @@ services:
   # Admin Config Service (Platform configuration, providers)
   # ============================================================
   admin-config-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/admin-config-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/admin-config-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: admin-config-service/Dockerfile
     container_name: easyshop_admin_config_service
     restart: unless-stopped
     environment:
@@ -267,6 +301,10 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - API_BASE_URL=https://api.easyshop.echelonxventures.org
       - FRONTEND_URL=https://easyshop.echelonxventures.org
+    ports:
+      - "127.0.0.1:3006:3006"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -280,9 +318,10 @@ services:
   # Currency Service (Exchange rates, localization)
   # ============================================================
   currency-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/currency-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/currency-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: currency-service/Dockerfile
     container_name: easyshop_currency_service
     restart: unless-stopped
     environment:
@@ -297,6 +336,10 @@ services:
       - API_BASE_URL=https://api.easyshop.echelonxventures.org
       - FRONTEND_URL=https://easyshop.echelonxventures.org
       - EXCHANGE_RATE_API_KEY=${EXCHANGE_RATE_API_KEY}
+    ports:
+      - "127.0.0.1:3008:3008"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -310,9 +353,10 @@ services:
   # Language Service (Translations, RTL support)
   # ============================================================
   language-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/language-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/language-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: language-service/Dockerfile
     container_name: easyshop_language_service
     restart: unless-stopped
     environment:
@@ -326,6 +370,10 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - API_BASE_URL=https://api.easyshop.echelonxventures.org
       - FRONTEND_URL=https://easyshop.echelonxventures.org
+    ports:
+      - "127.0.0.1:3009:3009"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -339,9 +387,10 @@ services:
   # Loyalty Service (Points, rewards, referrals)
   # ============================================================
   loyalty-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/loyalty-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/loyalty-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: loyalty-service/Dockerfile
     container_name: easyshop_loyalty_service
     restart: unless-stopped
     environment:
@@ -355,6 +404,10 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - API_BASE_URL=https://api.easyshop.echelonxventures.org
       - FRONTEND_URL=https://easyshop.echelonxventures.org
+    ports:
+      - "127.0.0.1:3010:3010"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -368,9 +421,10 @@ services:
   # Admin/Seller Service (Seller management, admin tools)
   # ============================================================
   admin-seller-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/admin-seller-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/admin-seller-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: admin-seller-service/Dockerfile
     container_name: easyshop_admin_seller_service
     restart: unless-stopped
     environment:
@@ -384,6 +438,10 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - API_BASE_URL=https://api.easyshop.echelonxventures.org
       - FRONTEND_URL=https://easyshop.echelonxventures.org
+    ports:
+      - "127.0.0.1:3011:3011"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -397,6 +455,7 @@ services:
   # AI/ML Service (Chatbot, recommendations, pricing)
   # ============================================================
   ai-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/ai-service:${IMAGE_TAG:-latest}
     build:
       context: ./backend/ai-service
       dockerfile: Dockerfile
@@ -415,6 +474,10 @@ services:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - REDIS_HOST=${REDIS_HOST}
       - REDIS_PORT=${REDIS_PORT}
+    ports:
+      - "127.0.0.1:8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -428,9 +491,10 @@ services:
   # Search Service (Elasticsearch/Meilisearch)
   # ============================================================
   search-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/search-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/search-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: search-service/Dockerfile
     container_name: easyshop_search_service
     restart: unless-stopped
     environment:
@@ -447,6 +511,10 @@ services:
       - ELASTICSEARCH_NODE=${ELASTICSEARCH_NODE}
       - MEILISEARCH_HOST=${MEILISEARCH_HOST}
       - MEILISEARCH_API_KEY=${MEILISEARCH_API_KEY}
+    ports:
+      - "127.0.0.1:3012:3012"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -460,9 +528,10 @@ services:
   # Shipping Service (FedEx, UPS, DHL, Local)
   # ============================================================
   shipping-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/shipping-service:${IMAGE_TAG:-latest}
     build:
-      context: ./backend/shipping-service
-      dockerfile: Dockerfile
+      context: ./backend
+      dockerfile: shipping-service/Dockerfile
     container_name: easyshop_shipping_service
     restart: unless-stopped
     environment:
@@ -493,6 +562,10 @@ services:
       - LOCAL_RATE_PER_KM=${LOCAL_RATE_PER_KM}
       - LOCAL_BASE_FEE=${LOCAL_BASE_FEE}
       - LOCAL_MAX_WEIGHT=${LOCAL_MAX_WEIGHT}
+    ports:
+      - "127.0.0.1:3013:3013"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - easyshop-network
     healthcheck:
@@ -502,20 +575,27 @@ services:
       retries: 3
       start_period: 10s
 
+  # ============================================================
+  # Frontend (React build served by nginx; proxies /api/ to api-gateway)
+  # ============================================================
+  frontend:
+    image: ${IMAGE_PREFIX:-ghcr.io/echelonx-ventures/shopping-2025}/frontend:${IMAGE_TAG:-latest}
+    build:
+      context: ./frontend/web
+      dockerfile: Dockerfile
+    container_name: easyshop_frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - api-gateway
+    networks:
+      - easyshop-network
+
 networks:
   easyshop-network:
     driver: bridge
     name: easyshop-network
-
-# Note: MySQL and Redis are external services in production
-# Configure via environment variables:
-#   DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
-#   REDIS_HOST, REDIS_PORT
-#
-# For OCI Always Free:
-#   - Create MySQL Database System (Always Free eligible)
-#   - Create Redis instance or use OCI Cache
-#   - Update security lists to allow traffic from OCI instance
 
 # Note: MySQL and Redis are external services in production
 # Configure via environment variables:

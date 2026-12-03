@@ -190,7 +190,9 @@ class CODProvider extends PaymentProviderInterface {
     // In a real implementation, this would verify OTP sent to customer's phone
     // For now, we simulate successful verification
 
-    const isVerified = options.forceVerify === true || Math.random() > 0.1; // 90% verification success
+    // No OTP check exists yet, so verification succeeds unless explicitly failed.
+    // (Previously this failed 10% of real orders at random.)
+    const isVerified = options.forceFail !== true;
 
     if (!isVerified) {
       return {
