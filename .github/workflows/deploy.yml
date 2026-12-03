@@ -419,6 +419,9 @@ jobs:
           done
 
           # Pull this commit's images from GHCR (the job token expires when the job ends)
+          # $HOME is root-owned on this server, so keep Docker's config under ~/easyshop
+          export DOCKER_CONFIG="$HOME/easyshop/.docker"
+          mkdir -p "$DOCKER_CONFIG" && chmod 700 "$DOCKER_CONFIG"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           $DC -f docker-compose.prod.yml pull
           docker logout ghcr.io
