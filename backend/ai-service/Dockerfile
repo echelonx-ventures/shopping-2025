@@ -14,8 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy requirements
 COPY requirements.txt .
 
-# Install Python dependencies to /install
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+# Install Python dependencies to /install (exclude tensorflow due to dependency conflicts)
+RUN grep -v -i '^tensorflow' requirements.txt > /tmp/requirements-no-tf.txt && \
+    pip install --no-cache-dir --prefix=/install -r /tmp/requirements-no-tf.txt
 
 # Production stage
 FROM python:3.11-slim AS production
