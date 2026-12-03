@@ -324,13 +324,16 @@ jobs:
 
     # The compose file is sent inside the SSH step: scp-action stages files in
     # the login user's home, which cloud-init left owned by root.
-    - name: Encode compose file
-      run: echo "COMPOSE_B64=$(base64 -w0 docker-compose.prod.yml)" >> "$GITHUB_ENV"
+    - name: Encode compose file and nginx site
+      run: |
+        echo "COMPOSE_B64=$(base64 -w0 docker-compose.prod.yml)" >> "$GITHUB_ENV"
+        echo "NGINX_SITE_B64=$(base64 -w0 deployment/nginx/easyshop-site.conf)" >> "$GITHUB_ENV"
 
     - name: Deploy to Production Server (OCI Always Free)
       uses: appleboy/ssh-action@v1
       env:
         COMPOSE_B64: ${{ env.COMPOSE_B64 }}
+        NGINX_SITE_B64: ${{ env.NGINX_SITE_B64 }}
         GHCR_USER: ${{ github.actor }}
         GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         IMAGE_PREFIX: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -385,7 +388,7 @@ jobs:
         username: ${{ secrets.PROD_USER }}
         key: ${{ secrets.PROD_SSH_KEY }}
         command_timeout: 45m  # 1/8-OCPU micro: pulling and starting 16 images is slow
-        envs: COMPOSE_B64,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
+        envs: COMPOSE_B64,NGINX_SITE_B64,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
         script: |
           set -e
           mkdir -p "$HOME/easyshop"
@@ -459,8 +462,20 @@ jobs:
             exit 1
           fi
 
-          # Reload host nginx if it is configured (non-fatal)
-          if sudo -n nginx -t 2>/dev/null; then sudo -n systemctl reload nginx || true; fi
+          # Host nginx: route port 80 to the frontend (8080) and API gateway (3000).
+          # Once certbot has added HTTPS to the site, leave it alone.
+          SITE=/etc/nginx/sites-available/easyshop
+          if sudo -n grep -q 'managed by Certbot' "$SITE" 2>/dev/null; then
+            echo "nginx: $SITE has certbot HTTPS config, not overwriting"
+          else
+            printf '%s' "$NGINX_SITE_B64" | base64 -d > easyshop-site.conf
+            sudo -n install -m 644 easyshop-site.conf "$SITE"
+            sudo -n ln -sf "$SITE" /etc/nginx/sites-enabled/easyshop
+            sudo -n rm -f /etc/nginx/sites-enabled/default
+          fi
+          sudo -n nginx -t
+          sudo -n systemctl reload nginx
+          echo "nginx: http://127.0.0.1/ -> $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/), /api/ -> gateway $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/api/product/)"
 
           docker image prune -f >/dev/null || true
           echo "Production deployment completed successfully!"
