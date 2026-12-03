@@ -120,7 +120,8 @@ runcmd:
   - chown ubuntu:ubuntu /home/ubuntu/.env /home/ubuntu/easyshop/docker-compose.prod.yml /home/ubuntu/easyshop/docker-compose.db.yml
 
   # Start MySQL and Redis first
-  - cd /home/ubuntu/easyshop && docker-compose -f docker-compose.db.yml up -d
+  # Own compose project, so the app deploy's --remove-orphans never removes the DB
+  - cd /home/ubuntu/easyshop && docker-compose -p easyshop-db -f docker-compose.db.yml up -d
 
   # Configure UFW
   - ufw allow 22/tcp

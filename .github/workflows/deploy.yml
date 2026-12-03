@@ -335,14 +335,14 @@ jobs:
         GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         IMAGE_PREFIX: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
         IMAGE_TAG: master-${{ github.sha }}
-        # MySQL and Redis run in containers on the host (terraform cloud-init);
-        # app containers reach them through host.docker.internal.
-        DB_HOST: ${{ secrets.DB_HOST || 'host.docker.internal' }}
+        # MySQL and Redis run as containers on the server (terraform cloud-init);
+        # the deploy attaches them to easyshop-network, so services use their names.
+        DB_HOST: ${{ secrets.DB_HOST || 'easyshop_mysql' }}
         DB_PORT: ${{ secrets.DB_PORT || '3306' }}
         DB_NAME: ${{ secrets.DB_NAME || 'ecommerce_platform' }}
         DB_USER: ${{ secrets.DB_USER }}
         DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-        REDIS_HOST: ${{ secrets.REDIS_HOST || 'host.docker.internal' }}
+        REDIS_HOST: ${{ secrets.REDIS_HOST || 'easyshop_redis' }}
         REDIS_PORT: ${{ secrets.REDIS_PORT || '6379' }}
         REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
         JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -400,10 +400,18 @@ jobs:
             grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
           fi
 
-          # Tune the host MySQL for 1 GB RAM (defaults use ~400 MB; it was OOM-killed)
-          if [ -f docker-compose.db.yml ] && ! grep -q 'performance-schema=OFF' docker-compose.db.yml; then
-            sed -i 's/--max-connections=500/--max-connections=150 --performance-schema=OFF --innodb-buffer-pool-size=64M --key-buffer-size=8M --table-open-cache=400/' docker-compose.db.yml
-            $DC -f docker-compose.db.yml up -d
+          # MySQL + Redis (from cloud-init) run as their own compose project. They must not
+          # share the app's project, or `up --remove-orphans` below deletes them.
+          if [ -f docker-compose.db.yml ]; then
+            # Tune MySQL for 1 GB RAM (defaults use ~400 MB; it was OOM-killed)
+            grep -q 'performance-schema=OFF' docker-compose.db.yml || \
+              sed -i 's/--max-connections=500/--max-connections=150 --performance-schema=OFF --innodb-buffer-pool-size=64M --key-buffer-size=8M --table-open-cache=400/' docker-compose.db.yml
+            $DC -p easyshop-db -f docker-compose.db.yml up -d
+            for i in $(seq 1 30); do
+              [ "$(docker inspect -f '{{.State.Health.Status}}' easyshop_mysql 2>/dev/null)" = "healthy" ] && break
+              sleep 5
+            done
+            echo "MySQL: $(docker inspect -f '{{.State.Health.Status}}' easyshop_mysql 2>/dev/null || echo missing)"
           fi
 
           # Write the compose .env from GitHub secrets (readable only by this user)
@@ -423,10 +431,15 @@ jobs:
           export DOCKER_CONFIG="$HOME/easyshop/.docker"
           mkdir -p "$DOCKER_CONFIG" && chmod 700 "$DOCKER_CONFIG"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-          $DC -f docker-compose.prod.yml pull
+          $DC -p easyshop -f docker-compose.prod.yml pull
           docker logout ghcr.io
 
-          $DC -f docker-compose.prod.yml up -d --no-build --remove-orphans
+          $DC -p easyshop -f docker-compose.prod.yml up -d --no-build --remove-orphans
+
+          # Let services reach the DB containers by name on the app network
+          for c in easyshop_mysql easyshop_redis; do
+            docker network connect easyshop-network "$c" 2>/dev/null || true
+          done
 
           # Wait for every service to answer /health (up to ~3 minutes)
           failed=""
@@ -438,10 +451,10 @@ jobs:
             done
             if [ -n "$ok" ]; then echo "port $port: healthy"; else echo "port $port: NOT healthy"; failed="$failed $port"; fi
           done
-          $DC -f docker-compose.prod.yml ps
+          $DC -p easyshop -f docker-compose.prod.yml ps
           if [ -n "$failed" ]; then
             echo "Unhealthy ports:$failed"
-            $DC -f docker-compose.prod.yml logs --tail=40
+            $DC -p easyshop -f docker-compose.prod.yml logs --tail=40
             exit 1
           fi
 
