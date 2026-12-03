@@ -23,6 +23,17 @@ process.env.NODE_ENV = 'test';
 const { initializeService, shippingManager } = require('../server');
 const app = require('../server');
 
+// Pickups must fall within the provider's operating hours (08:00-22:00), so use a
+// fixed window tomorrow instead of "now + 1h", which fails when tests run at night.
+const pickupWindow = () => {
+  const ready = new Date();
+  ready.setDate(ready.getDate() + 1);
+  ready.setHours(10, 0, 0, 0);
+  const close = new Date(ready);
+  close.setHours(12, 0, 0, 0);
+  return { ready, close };
+};
+
 describe('Shipping Service', () => {
   beforeAll(async () => {
     // Initialize the service for testing, skipping database
@@ -513,8 +524,8 @@ describe('Shipping Service', () => {
               country: 'US',
               phone: '555-123-4567'
             },
-            readyTime: new Date(Date.now() + 3600000).toISOString(),
-            closeTime: new Date(Date.now() + 7200000).toISOString(),
+            readyTime: pickupWindow().ready.toISOString(),
+            closeTime: pickupWindow().close.toISOString(),
             trackingNumbers: ['LOC123456789'],
             location: 'Front door'
           },
@@ -646,8 +657,8 @@ describe('Shipping Provider Classes', () => {
     it('should create pickup', async () => {
       const pickup = await provider.createPickup({
         address: { name: 'Test', street1: '123 St', city: 'SF', state: 'CA', postalCode: '94105', country: 'US', phone: '555-1234' },
-        readyTime: new Date(Date.now() + 3600000),
-        closeTime: new Date(Date.now() + 7200000),
+        readyTime: pickupWindow().ready,
+        closeTime: pickupWindow().close,
         trackingNumbers: ['LOC123']
       });
       expect(pickup.confirmationNumber).toMatch(/^LOC-PU-/);
