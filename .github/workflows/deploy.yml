@@ -317,7 +317,7 @@ jobs:
     needs: [build, build-frontend]
     if: (github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production')
     environment: production
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -384,7 +384,7 @@ jobs:
         port: ${{ secrets.PROD_PORT || '22' }}
         username: ${{ secrets.PROD_USER }}
         key: ${{ secrets.PROD_SSH_KEY }}
-        command_timeout: 20m
+        command_timeout: 45m  # 1/8-OCPU micro: pulling and starting 16 images is slow
         envs: COMPOSE_B64,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
         script: |
           set -e
@@ -407,7 +407,7 @@ jobs:
             grep -q 'performance-schema=OFF' docker-compose.db.yml || \
               sed -i 's/--max-connections=500/--max-connections=150 --performance-schema=OFF --innodb-buffer-pool-size=64M --key-buffer-size=8M --table-open-cache=400/' docker-compose.db.yml
             $DC -p easyshop-db -f docker-compose.db.yml up -d
-            for i in $(seq 1 30); do
+            for i in $(seq 1 60); do
               [ "$(docker inspect -f '{{.State.Health.Status}}' easyshop_mysql 2>/dev/null)" = "healthy" ] && break
               sleep 5
             done
@@ -434,12 +434,13 @@ jobs:
           $DC -p easyshop -f docker-compose.prod.yml pull
           docker logout ghcr.io
 
-          $DC -p easyshop -f docker-compose.prod.yml up -d --no-build --remove-orphans
-
-          # Let services reach the DB containers by name on the app network
+          # Create containers and easyshop-network first, attach the DB containers so
+          # services can reach them by name, then start everything.
+          $DC -p easyshop -f docker-compose.prod.yml up --no-start --no-build --remove-orphans
           for c in easyshop_mysql easyshop_redis; do
             docker network connect easyshop-network "$c" 2>/dev/null || true
           done
+          $DC -p easyshop -f docker-compose.prod.yml up -d --no-build
 
           # Wait for every service to answer /health (up to ~3 minutes)
           failed=""
