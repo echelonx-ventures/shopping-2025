@@ -53,9 +53,9 @@ app.use(helmet());
 const corsOptions = {
   origin: function (origin, callback) {
     const allowedOrigins = [
-      'https://easyshop.echelonxventure.org',
-      'https://www.easyshop.echelonxventure.org',
-      'https://api.easyshop.echelonxventure.org',
+      'https://easyshop.echelonxventures.org',
+      'https://www.easyshop.echelonxventures.org',
+      'https://api.easyshop.echelonxventures.org',
       'http://localhost:3000',
       'http://localhost:3001',
       'capacitor://localhost',

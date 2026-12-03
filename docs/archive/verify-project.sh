@@ -184,7 +184,7 @@ echo ""
 if [ $FAIL_COUNT -eq 0 ]; then
     echo "🎉 ALL COMPONENTS ARE PROPERLY CONFIGURED!"
     echo "The EasyShop AI-Powered E-Commerce Platform is ready for deployment"
-    echo "to OCI Always Free + Hostinger with domain easyshop.echelonxventure.org"
+    echo "to OCI Always Free + Hostinger with domain easyshop.echelonxventures.org"
     echo ""
     echo "Deployment commands:"
     echo "  1. Update domain DNS to point to OCI instance IP"

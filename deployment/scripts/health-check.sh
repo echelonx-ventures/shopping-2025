@@ -174,8 +174,8 @@ echo "Failed: $FAIL_COUNT"
 echo ""
 if [ $FAIL_COUNT -eq 0 ]; then
     echo "🎉 ALL CHECKS PASSED! Platform is ready for production."
-    echo "Domain: https://easyshop.echelonxventure.org"
-    echo "API: https://api.easyshop.echelonxventure.org"
+    echo "Domain: https://easyshop.echelonxventures.org"
+    echo "API: https://api.easyshop.echelonxventures.org"
     echo ""
     echo "Services running:"
     pm2 status | head -20

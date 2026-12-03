@@ -7,7 +7,7 @@ This guide provides instructions for deploying the EasyShop AI-powered E-Commerc
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                    HOSTINGER HOSTING (Frontend)                        │
-│                   (easyshop.echelonxventure.org)                      │
+│                   (easyshop.echelonxventures.org)                      │
 ├─────────────────────────────────────────────────────────────────────────┤
 │  Static files (React build)                                           │
 │  CDN Distribution                                                     │
@@ -17,7 +17,7 @@ This guide provides instructions for deploying the EasyShop AI-powered E-Commerc
                                     ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                   OCI COMPUTE INSTANCE (Backend)                       │
-│                (api.easyshop.echelonxventure.org)                     │
+│                (api.easyshop.echelonxventures.org)                     │
 ├─────────────────────────────────────────────────────────────────────────┤
 │  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐       │
 │  │   Nginx         │  │ Backend         │  │    MySQL       │       │
@@ -39,11 +39,11 @@ This guide provides instructions for deploying the EasyShop AI-powered E-Commerc
 - VM.Standard.E4.Flex (1 OCPU, 1GB memory) instance created
 - MySQL Database Service (Always Free: 2 OCPU, 1GB memory, 50GB storage) created
 - Security Lists configured to allow ports: 22, 80, 443, 3001-3011, 8000
-- Domain easyshop.echelonxventure.org pointing to OCI instance IP
+- Domain easyshop.echelonxventures.org pointing to OCI instance IP
 
 ## Prerequisites for Hostinger
 
-- Domain easyshop.echelonxventure.org registered
+- Domain easyshop.echelonxventures.org registered
 - Shared hosting with Node.js support
 - SSL certificate for the domain
 
@@ -103,7 +103,7 @@ cd easyshop
 ```bash
 cat > /home/opc/.env.production << 'EOF'
 # EasyShop Production Environment Configuration
-# Domain: easyshop.echelonxventure.org
+# Domain: easyshop.echelonxventures.org
 
 # Database Configuration
 DB_HOST=your-mysql-instance-endpoint.oraclecloudapps.com
@@ -117,8 +117,8 @@ JWT_SECRET=very_long_and_secure_jwt_secret_key_for_easyshop_echelonxventure_org_
 
 # Server Configuration
 NODE_ENV=production
-API_BASE_URL=https://api.easyshop.echelonxventure.org
-FRONTEND_URL=https://easyshop.echelonxventure.org
+API_BASE_URL=https://api.easyshop.echelonxventures.org
+FRONTEND_URL=https://easyshop.echelonxventures.org
 
 # Social Login (OAuth - Update with your actual credentials)
 GOOGLE_CLIENT_ID=your_google_client_id_for_easyshop_echelonxventure_org
@@ -134,9 +134,9 @@ STRIPE_SECRET_KEY=sk_live_...
 EMAIL_HOST=smtp.hostinger.com
 EMAIL_PORT=587
 EMAIL_SECURE=false
-EMAIL_USER=support@easyshop.echelonxventure.org
+EMAIL_USER=support@easyshop.echelonxventures.org
 EMAIL_PASS=your_hostinger_email_password
-EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventure.org>"
+EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventures.org>"
 
 # SMS Configuration (Twilio)
 TWILIO_ACCOUNT_SID=your_twilio_account_sid_for_easyshop
@@ -151,7 +151,7 @@ RATELIMIT_WINDOW_MS=900000
 RATELIMIT_MAX=100
 
 # CORS Configuration
-CORS_ORIGINS=https://easyshop.echelonxventure.org,https://www.easyshop.echelonxventure.org,https://api.easyshop.echelonxventure.org
+CORS_ORIGINS=https://easyshop.echelonxventures.org,https://www.easyshop.echelonxventures.org,https://api.easyshop.echelonxventures.org
 
 # Security Configuration
 SECURE_COOKIES=true

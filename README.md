@@ -1823,7 +1823,7 @@ Your EasyShop AI-Powered E-Commerce Platform is now fully deployed at:
    ```
 
 4. **Test frontend accessibility:**
-   - Visit [https://easyshop.echelonxventure.org](https://easyshop.echelonxventure.org) (should be hosted on Hostinger)
+   - Visit [https://easyshop.echelonxventures.org](https://easyshop.echelonxventures.org) (should be hosted on Hostinger)
 
 ### 📋 **Features Available**
 

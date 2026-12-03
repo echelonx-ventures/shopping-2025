@@ -12,7 +12,7 @@ import StarIcon from '@mui/icons-material/Star';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import LoyaltyIcon from '@mui/icons-material/Loyalty';
 import DiscountIcon from '@mui/icons-material/Discount';
-import RewardIcon from '@mui/icons-material/Reward';
+import RewardIcon from '@mui/icons-material/EmojiEvents';
 import HistoryIcon from '@mui/icons-material/History';
 import { loyaltyApi } from '../services/api';
 

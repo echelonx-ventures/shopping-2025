@@ -110,6 +110,9 @@ function getDefaultProviderConfigs() {
 function registerBuiltInProviders(factory = ProviderFactory) {
   // Database providers
   factory.registerProviderClass('database:mysql', MySQLProvider);
+  // Services request their database as 'mysql' (requiredProviders: ['mysql'],
+  // getRequiredProvider('mysql')), so register that name too.
+  factory.registerProviderClass('mysql', MySQLProvider);
 
   // Cache providers
   factory.registerProviderClass('cache:memory', MemoryCacheProvider);
@@ -195,11 +198,11 @@ async function initializeServiceProviders(options = {}) {
   if (Object.keys(initializedProviders).length > 0) {
     const healthManager = new HealthCheckManager();
     for (const [name, provider] of Object.entries(initializedProviders)) {
-      if (provider.healthCheck) {
-        healthManager.registerProvider(name, provider);
+      if (typeof provider.healthCheck === 'function') {
+        healthManager.register(name, (context) => provider.healthCheck(context));
       }
     }
-    registry.register('health', healthManager);
+    // Not added to the ProviderRegistry: it only accepts ProviderInterface instances.
     initializedProviders.health = healthManager;
   }
 

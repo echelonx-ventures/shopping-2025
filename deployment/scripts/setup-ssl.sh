@@ -67,8 +67,8 @@ if [ $? -eq 0 ]; then
         
         # Update nginx configuration to use SSL certificates
         echo "Updating Nginx configuration with SSL certificate paths..."
-        sudo sed -i "s|ssl_certificate /etc/ssl/certs/easyshop.echelonxventure.org|ssl_certificate /etc/letsencrypt/live/$DOMAIN|g" /etc/nginx/nginx.conf
-        sudo sed -i "s|ssl_certificate_key /etc/ssl/certs/easyshop.echelonxventure.org|ssl_certificate_key /etc/letsencrypt/live/$DOMAIN|g" /etc/nginx/nginx.conf
+        sudo sed -i "s|ssl_certificate /etc/ssl/certs/easyshop.echelonxventures.org|ssl_certificate /etc/letsencrypt/live/$DOMAIN|g" /etc/nginx/nginx.conf
+        sudo sed -i "s|ssl_certificate_key /etc/ssl/certs/easyshop.echelonxventures.org|ssl_certificate_key /etc/letsencrypt/live/$DOMAIN|g" /etc/nginx/nginx.conf
         
         # Restart Nginx to apply changes
         sudo systemctl reload nginx

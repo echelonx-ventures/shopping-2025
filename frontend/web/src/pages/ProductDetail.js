@@ -11,7 +11,7 @@ import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
-import ReturnsIcon from '@mui/icons-material/Returns';
+import ReturnsIcon from '@mui/icons-material/AssignmentReturn';
 
 const ProductDetail = () => {
   const { id } = useParams();

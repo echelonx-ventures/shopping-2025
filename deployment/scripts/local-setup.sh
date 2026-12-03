@@ -2,13 +2,13 @@
 
 echo "==============================="
 echo "EasyShop Platform - Local Setup"
-echo "Domain: easyshop.echelonxventure.org (local mapping)"
+echo "Domain: easyshop.echelonxventures.org (local mapping)"
 echo "==============================="
 
 # 1. Update hosts file for local development
-echo "127.0.0.1 easyshop.echelonxventure.org" | sudo tee -a /etc/hosts
-echo "127.0.0.1 api.easyshop.echelonxventure.org" | sudo tee -a /etc/hosts
-echo "127.0.0.1 admin.easyshop.echelonxventure.org" | sudo tee -a /etc/hosts
+echo "127.0.0.1 easyshop.echelonxventures.org" | sudo tee -a /etc/hosts
+echo "127.0.0.1 api.easyshop.echelonxventures.org" | sudo tee -a /etc/hosts
+echo "127.0.0.1 admin.easyshop.echelonxventures.org" | sudo tee -a /etc/hosts
 
 echo "✓ Local domain mappings added to hosts file"
 
@@ -227,9 +227,9 @@ cd easyshop
 ### 2. Add Local Domain Mappings
 Add to your `/etc/hosts` file:
 ```
-127.0.0.1 easyshop.echelonxventure.org
-127.0.0.1 api.easyshop.echelonxventure.org
-127.0.0.1 admin.easyshop.echelonxventure.org
+127.0.0.1 easyshop.echelonxventures.org
+127.0.0.1 api.easyshop.echelonxventures.org
+127.0.0.1 admin.easyshop.echelonxventures.org
 ```
 
 ### 3. Install Dependencies
@@ -322,7 +322,7 @@ npm run dev  # Runs with nodemon for hot reloading
 - Use separate local database for development
 - Consider using Redis for caching in local setup too
 
-This setup allows you to run the complete EasyShop platform locally with the domain easyshop.echelonxventure.org before deploying to production.
+This setup allows you to run the complete EasyShop platform locally with the domain easyshop.echelonxventures.org before deploying to production.
 LOCALDEV_EOF
 
 echo "✓ Local development guide created"
@@ -480,10 +480,10 @@ cat > docs/live-deployment-guide.md << 'LIVEDEPLOY_EOF'
 
 ## Domain Configuration
 
-The platform uses the domain `easyshop.echelonxventure.org` with the following subdomains:
-- Main Website: `https://easyshop.echelonxventure.org`
-- API Gateway: `https://api.easyshop.echelonxventure.org`
-- Admin Portal: `https://admin.easyshop.echelonxventure.org`
+The platform uses the domain `easyshop.echelonxventures.org` with the following subdomains:
+- Main Website: `https://easyshop.echelonxventures.org`
+- API Gateway: `https://api.easyshop.echelonxventures.org`
+- Admin Portal: `https://admin.easyshop.echelonxventures.org`
 
 ## Deployment Process without Docker
 
@@ -500,7 +500,7 @@ The platform uses the domain `easyshop.echelonxventure.org` with the following s
   - 8000 (AI Service)
 
 #### Hostinger
-- Domain `easyshop.echelonxventure.org` registered and configured
+- Domain `easyshop.echelonxventures.org` registered and configured
 - Shared hosting plan with enough resources
 - SSL certificate for the domain
 - Node.js support enabled
@@ -605,7 +605,7 @@ sudo systemctl enable nginx
 
 ```bash
 # Obtain SSL certificate
-sudo certbot --nginx -d easyshop.echelonxventure.org -d www.easyshop.echelonxventure.org -d api.easyshop.echelonxventure.org -d admin.easyshop.echelonxventure.org --email support@easyshop.echelonxventure.org --agree-tos --non-interactive --redirect
+sudo certbot --nginx -d easyshop.echelonxventures.org -d www.easyshop.echelonxventures.org -d api.easyshop.echelonxventures.org -d admin.easyshop.echelonxventures.org --email support@easyshop.echelonxventures.org --agree-tos --non-interactive --redirect
 
 # Set up auto-renewal
 sudo crontab -l | { cat; echo "0 12 * * * /usr/bin/certbot renew --nginx --quiet"; } | sudo crontab -
@@ -622,20 +622,20 @@ npm run build
 2. Upload the contents of the `build` folder to Hostinger's `public_html` directory via FTP/File Manager
 3. Configure environment variables with:
 ```bash
-REACT_APP_API_BASE_URL=https://api.easyshop.echelonxventure.org
-REACT_APP_WEBSITE_URL=https://easyshop.echelonxventure.org
+REACT_APP_API_BASE_URL=https://api.easyshop.echelonxventures.org
+REACT_APP_WEBSITE_URL=https://easyshop.echelonxventures.org
 ```
 
 ### Step 10: Verification
 
 After deployment and DNS propagation (up to 48 hours, usually 4-6 hours):
 
-1. Test main website: `https://easyshop.echelonxventure.org`
-2. Test API: `https://api.easyshop.echelonxventure.org/health`
+1. Test main website: `https://easyshop.echelonxventures.org`
+2. Test API: `https://api.easyshop.echelonxventures.org/health`
 3. Test individual services:
-   - `https://api.easyshop.echelonxventure.org/user/health`
-   - `https://api.easyshop.echelonxventure.org/product/health`
-   - `https://api.easyshop.echelonxventure.org/order/health`
+   - `https://api.easyshop.echelonxventures.org/user/health`
+   - `https://api.easyshop.echelonxventures.org/product/health`
+   - `https://api.easyshop.echelonxventures.org/order/health`
 4. Test frontend functionality
 5. Test all API endpoints
 6. Verify SSL certificates are active
@@ -658,7 +658,7 @@ After deployment and DNS propagation (up to 48 hours, usually 4-6 hours):
 4. **Services not starting**: Check PM2 logs, verify environment variables
 5. **API endpoints not responding**: Check Nginx configuration, verify service ports
 
-The EasyShop platform is now ready to be deployed live on OCI Always Free and Hostinger with the domain easyshop.echelonxventure.org.
+The EasyShop platform is now ready to be deployed live on OCI Always Free and Hostinger with the domain easyshop.echelonxventures.org.
 LIVEDEPLOY_EOF
 
 echo "✓ Live deployment guide created"

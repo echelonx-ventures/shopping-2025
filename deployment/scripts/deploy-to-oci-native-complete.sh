@@ -1,18 +1,18 @@
 #!/bin/bash
 
 # EasyShop Production Deployment Script (Native Installation - No Docker)
-# For OCI Always Free + Hostinger + domain: easyshop.echelonxventure.org
+# For OCI Always Free + Hostinger + domain: easyshop.echelonxventures.org
 
 set -euo pipefail
 
 echo "==================================================="
 echo "EasyShop Platform Native Deployment Script"
-echo "Domain: easyshop.echelonxventure.org"  
+echo "Domain: easyshop.echelonxventures.org"  
 echo "This script deploys NATIVELY to OCI (No Docker)"
 echo "==================================================="
 
 # Configuration
-DOMAIN="easyshop.echelonxventure.org"
+DOMAIN="easyshop.echelonxventures.org"
 API_SUBDOMAIN="api.$DOMAIN"
 ADMIN_SUBDOMAIN="admin.$DOMAIN"
 FRONTEND_URL="https://$DOMAIN"
@@ -388,7 +388,7 @@ CREATE TABLE IF NOT EXISTS loyalty_programme_config (
 
 INSERT IGNORE INTO system_config (setting_key, setting_value, description, setting_type, category) VALUES
 ('site.name', 'EasyShop - AI-Powered E-Commerce', 'Website name', 'string', 'site'),
-('site.domain', 'easyshop.echelonxventure.org', 'Main domain', 'string', 'site'),
+('site.domain', 'easyshop.echelonxventures.org', 'Main domain', 'string', 'site'),
 ('site.description', 'AI-Powered E-Commerce Platform with advanced analytics', 'Website description', 'string', 'site'),
 ('shop.enable_registration', 'true', 'Enable user registration', 'boolean', 'shop'),
 ('tax.rate', '0.08', 'Default tax rate', 'number', 'tax'),
@@ -416,7 +416,7 @@ log "Creating production environment file..."
 
 cat > /home/opc/.env.prod << 'EOF'
 # EasyShop Production Environment Configuration
-# Domain: easyshop.echelonxventure.org
+# Domain: easyshop.echelonxventures.org
 
 # Database Configuration
 DB_HOST=YOUR_MYSQL_ENDPOINT_HERE
@@ -432,8 +432,8 @@ JWT_SECRET=very_long_and_secure_jwt_secret_key_for_easyshop_echelonxventure_org_
 NODE_ENV=production
 
 # Service URLs
-API_BASE_URL=https://api.easyshop.echelonxventure.org
-FRONTEND_URL=https://easyshop.echelonxventure.org
+API_BASE_URL=https://api.easyshop.echelonxventures.org
+FRONTEND_URL=https://easyshop.echelonxventures.org
 
 # Social Login Configuration (Update with your actual credentials)
 GOOGLE_CLIENT_ID=your_google_client_id_for_easyshop_echelonxventure_org
@@ -451,9 +451,9 @@ PAYPAL_SECRET=your_paypal_secret_for_easyshop
 EMAIL_HOST=smtp.hostinger.com
 EMAIL_PORT=587
 EMAIL_SECURE=false
-EMAIL_USER=support@easyshop.echelonxventure.org
+EMAIL_USER=support@easyshop.echelonxventures.org
 EMAIL_PASS=your_hostinger_email_password
-EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventure.org>"
+EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventures.org>"
 
 # SMS Configuration (Twilio)
 TWILIO_ACCOUNT_SID=your_twilio_account_sid_for_easyshop
@@ -465,7 +465,7 @@ OPENAI_API_KEY=your_openai_api_key_for_easyshop_echelonxventure_org
 PYTHON_PATH=/usr/bin/python3
 
 # CORS Configuration
-CORS_ORIGINS=https://easyshop.echelonxventure.org,https://www.easyshop.echelonxventure.org,https://api.easyshop.echelonxventure.org
+CORS_ORIGINS=https://easyshop.echelonxventures.org,https://www.easyshop.echelonxventures.org,https://api.easyshop.echelonxventures.org
 
 # Security Configuration
 SECURE_COOKIES=true
@@ -506,8 +506,8 @@ sed -i "s/YOUR_MYSQL_ENDPOINT_HERE/$MYSQL_ENDPOINT/g" /home/opc/.env.prod
 log "Updating API endpoints in backend services..."
 
 # Update the domain in all service files
-find /home/opc/easyshop/backend -name "*.js" -o -name "*.py" | xargs sed -i "s/api\.yourdomain\.com/api.easyshop.echelonxventure.org/g"
-find /home/opc/easyshop/backend -name "*.js" -o -name "*.py" | xargs sed -i "s/yourdomain\.com/easyshop.echelonxventure.org/g"
+find /home/opc/easyshop/backend -name "*.js" -o -name "*.py" | xargs sed -i "s/api\.yourdomain\.com/api.easyshop.echelonxventures.org/g"
+find /home/opc/easyshop/backend -name "*.js" -o -name "*.py" | xargs sed -i "s/yourdomain\.com/easyshop.echelonxventures.org/g"
 
 # 7. Create PM2 ecosystem configuration
 log "Creating PM2 ecosystem configuration..."
@@ -936,7 +936,7 @@ http {
     # Main server - redirects to Hostinger frontend
     server {
         listen 80;
-        server_name easyshop.echelonxventure.org www.easyshop.echelonxventure.org;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org;
         
         # For Let's Encrypt challenge
         location /.well-known/acme-challenge/ {
@@ -950,11 +950,11 @@ http {
     # Main website
     server {
         listen 443 ssl http2;
-        server_name easyshop.echelonxventure.org www.easyshop.echelonxventure.org;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org;
 
         # SSL certificates configuration (will be added after SSL setup)
-        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventure.org/fullchain.pem;
-        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventure.org/privkey.pem;
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
         ssl_prefer_server_ciphers off;
@@ -972,18 +972,18 @@ http {
         # This server should redirect to the frontend hosted on Hostinger
         # In production, frontend files would be served from Hostinger
         location / {
-            return 301 https://easyshop.echelonxventure.org$request_uri;
+            return 301 https://easyshop.echelonxventures.org$request_uri;
         }
     }
 
     # API Gateway
     server {
         listen 443 ssl http2;
-        server_name api.easyshop.echelonxventure.org;
+        server_name api.easyshop.echelonxventures.org;
 
         # SSL certificates
-        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventure.org/fullchain.pem;
-        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventure.org/privkey.pem;
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
         ssl_prefer_server_ciphers off;
@@ -1166,7 +1166,7 @@ http {
         # Health check endpoints
         location /health {
             access_log off;
-            return 200 '{"status": "API Gateway Healthy", "domain": "api.easyshop.echelonxventure.org", "timestamp": "'$(date -Iseconds)'"}\n';
+            return 200 '{"status": "API Gateway Healthy", "domain": "api.easyshop.echelonxventures.org", "timestamp": "'$(date -Iseconds)'"}\n';
             add_header Content-Type application/json;
         }
 
@@ -1179,11 +1179,11 @@ http {
     # Admin Portal Server
     server {
         listen 443 ssl http2;
-        server_name admin.easyshop.echelonxventure.org;
+        server_name admin.easyshop.echelonxventures.org;
 
         # SSL certificates
-        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventure.org/fullchain.pem;
-        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventure.org/privkey.pem;
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
         ssl_prefer_server_ciphers off;
@@ -1324,7 +1324,7 @@ cat > /home/opc/health-check.sh << 'HEALTH_EOF'
 LOG_FILE="/home/opc/health-check.log"
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 
-echo "[$TIMESTAMP] Starting EasyShop platform health check on easyshop.echelonxventure.org" >> "$LOG_FILE"
+echo "[$TIMESTAMP] Starting EasyShop platform health check on easyshop.echelonxventures.org" >> "$LOG_FILE"
 
 HEALTHY=true
 
@@ -1393,7 +1393,7 @@ else
     # In a real system, you would send an alert here
 fi
 
-echo "[$TIMESTAMP] Health check completed for easyshop.echelonxventure.org" >> "$LOG_FILE"
+echo "[$TIMESTAMP] Health check completed for easyshop.echelonxventures.org" >> "$LOG_FILE"
 HEALTH_EOF
 
 chmod +x /home/opc/health-check.sh
@@ -1424,4 +1424,4 @@ echo "Deployment logs saved to: $LOG_FILE"
 echo "System is ready for frontend deployment to Hostinger"
 echo "==================================================="
 
-log "Deployment process completed for easyshop.echelonxventure.org. Follow the instructions below to complete setup."
+log "Deployment process completed for easyshop.echelonxventures.org. Follow the instructions below to complete setup."

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Container, Grid, Typography, Box, Card, CardMedia, CardContent, CardActions, Button } from '@mui/material';
 import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { AutoAwesomeIcon } from '@mui/icons-material';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { fetchFeaturedProducts } from '../store/slices/productSlice';
 import { aiApi } from '../services/api';
 

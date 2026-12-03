@@ -200,7 +200,7 @@ export default function Reviews({ productId }) {
         reviewsApi.get(`/product/${productId}/average`),
       ]);
       setReviews(reviewsRes.data.reviews || []);
-      setAvgRating({ rating: avgRes.data.avg_rating || 0, count: avgResData.total_reviews || reviewsRes.data.reviews?.length || 0 });
+      setAvgRating({ rating: avgRes.data.avg_rating || 0, count: avgRes.data.total_reviews || reviewsRes.data.reviews?.length || 0 });
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load reviews');
     } finally {

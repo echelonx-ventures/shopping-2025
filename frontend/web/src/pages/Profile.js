@@ -5,7 +5,7 @@ import {
   Box, Container, Typography, Tabs, Tab, TextField, Button, Avatar,
   Paper, Grid, Card, CardContent, List, ListItem, ListItemText, Divider,
   Alert, CircularProgress, IconButton, Chip, LinearProgress, Badge,
-  Switch, FormControlLabel, InputAdornment, Visibility, VisibilityOff
+  Switch, FormControlLabel, InputAdornment
 } from '@mui/material';
 import {
   AccountCircle as AccountIcon,
@@ -13,7 +13,9 @@ import {
   Star as StarIcon,
   Save as SaveIcon,
   ExpandMore as ExpandMoreIcon,
-  ExpandLess as ExpandLessIcon
+  ExpandLess as ExpandLessIcon,
+  Visibility,
+  VisibilityOff
 } from '@mui/icons-material';
 import { orderApi, loyaltyApi, userApi, notificationApi } from '../services/api';
 import { loadUser } from '../store/slices/authSlice';

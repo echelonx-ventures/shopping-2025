@@ -9,7 +9,12 @@ WORKDIR /app
 COPY shared/package.json shared/
 RUN cd shared && npm install --omit=dev --no-audit --no-fund
 COPY admin-config-service/package*.json admin-config-service/
-RUN cd admin-config-service && npm install --omit=dev --no-audit --no-fund
+# @easyshop/cache is a workspace package (backend/shared/cache), not on the npm
+# registry: point it at the local folder, which is also copied into the image.
+COPY shared/cache/package.json shared/cache/
+RUN cd admin-config-service \
+ && npm pkg set "dependencies.@easyshop/cache=file:../shared/cache" \
+ && npm install --omit=dev --no-audit --no-fund
 
 # ---- Runtime ----
 FROM node:20-alpine AS production

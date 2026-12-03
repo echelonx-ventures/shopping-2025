@@ -7,7 +7,7 @@
  * - TenantResolver for multi-tenant support
  * - Cache providers for response caching
  *
- * Domain: api.easyshop.echelonxventure.org
+ * Domain: api.easyshop.echelonxventures.org
  */
 
 const express = require('express');

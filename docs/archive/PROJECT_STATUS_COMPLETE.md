@@ -157,7 +157,7 @@ The platform can be deployed without Docker directly using:
 6. ✅ **Reviews and ratings system**
 7. ✅ **Admin/config system** for managing platform
 8. ✅ **Mobile applications** (iOS/Android)
-9. ✅ **Domain configuration** with easyshop.echelonxventure.org
+9. ✅ **Domain configuration** with easyshop.echelonxventures.org
 10. ✅ **Production deployment** ready for OCI + Hostinger
 11. ✅ **Non-Docker deployment** strategy implemented
 12. ✅ **Always Free Tier** compliance ensured

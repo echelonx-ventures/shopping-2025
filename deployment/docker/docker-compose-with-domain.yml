@@ -62,8 +62,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
       - GOOGLE_CLIENT_ID=your_actual_google_client_id_for_easyshop
       - GOOGLE_CLIENT_SECRET=your_actual_google_client_secret_for_easyshop
       - FACEBOOK_APP_ID=your_actual_facebook_app_id_for_easyshop
@@ -89,8 +89,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3002:3002"
     depends_on:
@@ -112,8 +112,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3003:3003"
     depends_on:
@@ -135,8 +135,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
       - STRIPE_PUBLISHABLE_KEY=pk_test_...
       - STRIPE_SECRET_KEY=sk_test_...
       - PAYPAL_CLIENT_ID=your_actual_paypal_client_id
@@ -162,8 +162,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
       - EMAIL_USER=support@easyshop.echelonxventures.org
       - EMAIL_PASS=your_hostinger_email_password
       - TWILIO_ACCOUNT_SID=your_actual_twilio_account_sid
@@ -190,8 +190,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3006:3006"
     depends_on:
@@ -213,8 +213,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3007:3007"
     depends_on:
@@ -236,8 +236,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3008:3008"
     depends_on:
@@ -259,8 +259,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3009:3009"
     depends_on:
@@ -282,8 +282,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3010:3010"
     depends_on:
@@ -304,8 +304,8 @@ services:
       - DB_PASSWORD=securepassword
       - DB_NAME=ecommerce_platform
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
       - OPENAI_API_KEY=your_actual_openai_api_key_for_easyshop
     ports:
       - "8000:8000"
@@ -328,8 +328,8 @@ services:
       - DB_NAME=ecommerce_platform
       - JWT_SECRET=supersecretjwtkey_for_easyshop_echelonxventure_org_production
       - NODE_ENV=production
-      - API_BASE_URL=https://api.easyshop.echelonxventure.org
-      - FRONTEND_URL=https://easyshop.echelonxventure.org
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
     ports:
       - "3011:3006"
     depends_on:

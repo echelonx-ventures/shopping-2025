@@ -687,7 +687,7 @@ sudo certbot --nginx -d easyshop.echelonxventures.org -d www.easyshop.echelonxve
 sudo certbot certonly --standalone -d easyshop.echelonxventures.org -d www.easyshop.echelonxventures.org -d api.easyshop.echelonxventures.org -d admin.easyshop.echelonxventures.org --email support@easyshop.echelonxventures.org --agree-tos --non-interactive
 
 # Then update nginx configuration to use the certificates
-sudo sed -i 's|/etc/letsencrypt/live/easyshop.echelonxventure.org/|/etc/letsencrypt/live/easyshop.echelonxventures.org/|g' /etc/nginx/nginx.conf
+sudo sed -i 's|/etc/letsencrypt/live/easyshop.echelonxventures.org/|/etc/letsencrypt/live/easyshop.echelonxventures.org/|g' /etc/nginx/nginx.conf
 ```
 
 ### 8.2 Set up Automatic Certificate Renewal

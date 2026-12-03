@@ -105,8 +105,9 @@ const authenticateToken = (req, res, next) => {
   });
 };
 
-// Initialize Social Login Handler
-const socialLoginHandler = new SocialLoginHandler(
+// Initialize Social Login Handler (re-created in initializeService once the
+// shared MySQL provider is ready, so this must be `let`)
+let socialLoginHandler = new SocialLoginHandler(
   pool,
   process.env.JWT_SECRET || 'fallback_secret_key',
   process.env.JWT_EXPIRY || '7d'

@@ -234,7 +234,7 @@ ENABLE_LOYALTY_PROGRAM=true
 ENABLE_SOCIAL_LOGIN=true
 
 # Security
-CORS_ORIGINS=https://easyshop.echelonxventures.org,https://www.easyshop.echelonxventures.org,https://api.easyshop.echelonxventure.org
+CORS_ORIGINS=https://easyshop.echelonxventures.org,https://www.easyshop.echelonxventures.org,https://api.easyshop.echelonxventures.org
 SECURE_COOKIES=true
 TRUST_PROXY=true
 EOF

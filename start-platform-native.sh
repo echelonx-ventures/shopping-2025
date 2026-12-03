@@ -2,13 +2,13 @@
 
 # EasyShop Platform - Native Startup Script
 # This script starts all services directly on the host without Docker
-# Domain: easyshop.echelonxventure.org
+# Domain: easyshop.echelonxventures.org
 
 set -euo pipefail
 
 echo "=========================================="
 echo "EasyShop Platform Native Startup Script"
-echo "Domain: easyshop.echelonxventure.org"
+echo "Domain: easyshop.echelonxventures.org"
 echo "=========================================="
 
 # Configuration
@@ -18,8 +18,8 @@ export DB_PASSWORD=your_secure_password
 export DB_NAME=ecommerce_platform
 export JWT_SECRET=very_long_and_secure_jwt_secret_key_for_easyshop_echelonxventure_org_production
 export NODE_ENV=production
-export API_BASE_URL=https://api.easyshop.echelonxventure.org
-export FRONTEND_URL=https://easyshop.echelonxventure.org
+export API_BASE_URL=https://api.easyshop.echelonxventures.org
+export FRONTEND_URL=https://easyshop.echelonxventures.org
 
 # Create logs directory
 mkdir -p /home/opc/easyshop-logs
@@ -99,8 +99,8 @@ sudo env PATH=$PATH:/usr/bin:/home/opc/.nvm/versions/node/$(node -v | cut -d'v' 
 
 echo "=========================================="
 echo "All EasyShop services started!"
-echo "Domain: easyshop.echelonxventure.org"
-echo "API Subdomain: api.easyshop.echelonxventure.org"
+echo "Domain: easyshop.echelonxventures.org"
+echo "API Subdomain: api.easyshop.echelonxventures.org"
 echo ""
 echo "Service Status:"
 pm2 list

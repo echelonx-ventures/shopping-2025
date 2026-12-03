@@ -22,7 +22,9 @@ ARG REACT_APP_FRONTEND_URL
 ENV REACT_APP_API_BASE_URL=$REACT_APP_API_BASE_URL
 ENV REACT_APP_FRONTEND_URL=$REACT_APP_FRONTEND_URL
 
-# Build the application
+# Build the application. Lint is skipped here: without the root workspace
+# lockfile, npm resolves newer ESLint plugins that react-scripts 5 can't load.
+ENV DISABLE_ESLINT_PLUGIN=true
 RUN npm run build
 
 # Production stage
@@ -52,7 +54,7 @@ EXPOSE 8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/health || exit 1
 
 # Start nginx
 CMD ["nginx", "-g", "daemon off;"]

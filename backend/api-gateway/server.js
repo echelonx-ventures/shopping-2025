@@ -1,6 +1,6 @@
 // API Gateway Service for EasyShop Platform
 // Serves as the central entry point for all API requests
-// Domain: api.easyshop.echelonxventure.org
+// Domain: api.easyshop.echelonxventures.org
 
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
@@ -20,9 +20,9 @@ app.use(helmet());
 const corsOptions = {
   origin: function (origin, callback) {
     const allowedOrigins = [
-      'https://easyshop.echelonxventure.org',
-      'https://www.easyshop.echelonxventure.org',
-      'https://api.easyshop.echelonxventure.org',
+      'https://easyshop.echelonxventures.org',
+      'https://www.easyshop.echelonxventures.org',
+      'https://api.easyshop.echelonxventures.org',
       'http://localhost:3000',
       'http://localhost:3001',
       'capacitor://localhost',
@@ -314,7 +314,7 @@ app.use('/api/admin', adminSellerProxy);
 app.get('/', (req, res) => {
   res.json({
     message: 'EasyShop API Gateway - AI-Powered E-Commerce Platform',
-    domain: 'api.easyshop.echelonxventure.org',
+    domain: 'api.easyshop.echelonxventures.org',
     services: Object.keys(SERVICES),
     status: 'healthy',
     timestamp: new Date().toISOString()
@@ -325,7 +325,7 @@ app.get('/', (req, res) => {
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'API Gateway Healthy',
-    domain: 'api.easyshop.echelonxventure.org',
+    domain: 'api.easyshop.echelonxventures.org',
     timestamp: new Date().toISOString(),
     services: {
       user: SERVICES.user,
@@ -353,7 +353,7 @@ app.get('/favicon.ico', (req, res) => {
 app.use('*', (req, res) => {
   res.status(404).json({
     message: 'API endpoint not found',
-    domain: 'api.easyshop.echelonxventure.org',
+    domain: 'api.easyshop.echelonxventures.org',
     available_services: Object.keys(SERVICES),
     path: req.path
   });
@@ -364,7 +364,7 @@ app.use((error, req, res, next) => {
   console.error('API Gateway Error:', error);
   res.status(500).json({
     message: 'Internal Server Error',
-    domain: 'api.easyshop.echelonxventure.org',
+    domain: 'api.easyshop.echelonxventures.org',
     error: process.env.NODE_ENV === 'production' ? 'An error occurred' : error.message
   });
 });
@@ -373,7 +373,7 @@ app.use((error, req, res, next) => {
 if (process.env.NODE_ENV !== 'test') {
   app.listen(PORT, () => {
     console.log(`API Gateway is running on port ${PORT}`);
-    console.log(`Domain: https://api.easyshop.echelonxventure.org`);
+    console.log(`Domain: https://api.easyshop.echelonxventures.org`);
     console.log(`Available services: ${Object.keys(SERVICES).join(', ')}`);
   });
 }

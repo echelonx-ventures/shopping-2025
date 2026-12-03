@@ -72,36 +72,6 @@ const Checkout = () => {
     setSubmitError(null);
   };
 
-  // Validation
-  const validateShipping = () => {
-    const errors = {};
-    if (!shipping.fullName.trim()) errors.fullName = 'Full name is required';
-    if (!shipping.address.trim()) errors.address = 'Address is required';
-    if (!shipping.city.trim()) errors.city = 'City is required';
-    if (!shipping.state.trim()) errors.state = 'State is required';
-    if (!shipping.zip.trim()) errors.zip = 'ZIP code is required';
-    if (!shipping.country.trim()) errors.country = 'Country is required';
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const validatePayment = () => {
-    const errors = {};
-    if (paymentMethod === 'credit_card') {
-      if (!cardDetails.number.trim()) errors.number = 'Card number is required';
-      if (!cardDetails.expiry.trim()) errors.expiry = 'Expiry date is required';
-      if (!cardDetails.cvv.trim()) errors.cvv = 'CVV is required';
-      if (!cardDetails.name.trim()) errors.name = 'Cardholder name is required';
-    }
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const handleBack = () => {
-    setActiveStep((prev) => Math.max(prev - 1, 0));
-    setSubmitError(null);
-  };
-
   const handleBack = () => {
     setActiveStep((prev) => Math.max(prev - 1, 0));
     setSubmitError(null);

@@ -1,13 +1,13 @@
 #!/bin/bash
 
 # EasyShop Deployment Script for Production on OCI + Hostinger
-# Domain: easyshop.echelonxventure.org
+# Domain: easyshop.echelonxventures.org
 
 set -euo pipefail
 
 echo "=========================================="
 echo "EasyShop Platform Production Deployment"
-echo "Domain: easyshop.echelonxventure.org"
+echo "Domain: easyshop.echelonxventures.org"
 echo "=========================================="
 
 # Check if running as proper user
@@ -17,9 +17,9 @@ if [[ $EUID -eq 0 ]]; then
 fi
 
 # Configuration
-DOMAIN="easyshop.echelonxventure.org"
-API_SUBDOMAIN="api.easyshop.echelonxventure.org"
-ADMIN_SUBDOMAIN="admin.easyshop.echelonxventure.org"
+DOMAIN="easyshop.echelonxventures.org"
+API_SUBDOMAIN="api.easyshop.echelonxventures.org"
+ADMIN_SUBDOMAIN="admin.easyshop.echelonxventures.org"
 FRONTEND_DIR="/var/www/html"
 LOG_FILE="/var/log/easyshop-deployment.log"
 
@@ -67,7 +67,7 @@ log "Setting up environment configuration..."
 
 cat > /home/opc/.env.production << 'EOF'
 # EasyShop Production Environment Configuration
-# Domain: easyshop.echelonxventure.org
+# Domain: easyshop.echelonxventures.org
 
 # Database Configuration
 DB_HOST=your-oci-mysql-endpoint.oraclecloudapps.com
@@ -83,8 +83,8 @@ JWT_SECRET=very_long_and_unique_jwt_secret_for_easyshop_echelonxventure_org_prod
 NODE_ENV=production
 
 # Service URLs
-API_BASE_URL=https://api.easyshop.echelonxventure.org
-FRONTEND_URL=https://easyshop.echelonxventure.org
+API_BASE_URL=https://api.easyshop.echelonxventures.org
+FRONTEND_URL=https://easyshop.echelonxventures.org
 
 # Social Login (Update with your actual credentials)
 GOOGLE_CLIENT_ID=your_actual_google_client_id
@@ -102,9 +102,9 @@ PAYPAL_SECRET=your_actual_paypal_secret
 EMAIL_HOST=smtp.hostinger.com
 EMAIL_PORT=587
 EMAIL_SECURE=false
-EMAIL_USER=support@easyshop.echelonxventure.org
+EMAIL_USER=support@easyshop.echelonxventures.org
 EMAIL_PASS=your_hostinger_email_password
-EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventure.org>"
+EMAIL_FROM="EasyShop Support <support@easyshop.echelonxventures.org>"
 
 # SMS Configuration (Twilio)
 TWILIO_ACCOUNT_SID=your_actual_twilio_account_sid
@@ -125,7 +125,7 @@ ENABLE_LOYALTY_PROGRAM=true
 ENABLE_SOCIAL_LOGIN=true
 
 # CORS Configuration
-CORS_ORIGINS=https://easyshop.echelonxventure.org,https://www.easyshop.echelonxventure.org,https://api.easyshop.echelonxventure.org
+CORS_ORIGINS=https://easyshop.echelonxventures.org,https://www.easyshop.echelonxventures.org,https://api.easyshop.echelonxventures.org
 SECURE_COOKIES=true
 TRUST_PROXY=true
 EOF
@@ -676,7 +676,7 @@ http {
     # Main server - redirects to Hostinger frontend
     server {
         listen 80;
-        server_name easyshop.echelonxventure.org www.easyshop.echelonxventure.org;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org;
 
         # For Let's Encrypt challenge
         location /.well-known/acme-challenge/ {
@@ -689,11 +689,11 @@ http {
 
     server {
         listen 443 ssl http2;
-        server_name easyshop.echelonxventure.org www.easyshop.echelonxventure.org;
+        server_name easyshop.echelonxventures.org www.easyshop.echelonxventures.org;
 
         # SSL certificate (will be set by certbot)
-        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventure.org/fullchain.pem;
-        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventure.org/privkey.pem;
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
         ssl_prefer_server_ciphers off;
@@ -710,18 +710,18 @@ http {
 
         # This server redirects to the frontend hosted on Hostinger
         location / {
-            return 301 https://easyshop.echelonxventure.org$request_uri;
+            return 301 https://easyshop.echelonxventures.org$request_uri;
         }
     }
 
     # API Gateway server
     server {
         listen 443 ssl http2;
-        server_name api.easyshop.echelonxventure.org;
+        server_name api.easyshop.echelonxventures.org;
 
         # SSL certificate (same as main domain)
-        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventure.org/fullchain.pem;
-        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventure.org/privkey.pem;
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
         ssl_prefer_server_ciphers off;
@@ -775,8 +775,8 @@ http {
         listen 443 ssl http2;
         server_name localhost; # This is just for API service direct access during development
         
-        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventure.org/fullchain.pem;
-        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventure.org/privkey.pem;
+        ssl_certificate /etc/letsencrypt/live/easyshop.echelonxventures.org/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/easyshop.echelonxventures.org/privkey.pem;
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
         ssl_prefer_server_ciphers off;
@@ -785,7 +785,7 @@ http {
 
         location /health {
             access_log off;
-            return 200 '{"status": "Healthy", "domain": "api.easyshop.echelonxventure.org", "timestamp": "'$(date -Iseconds)'"}\n';
+            return 200 '{"status": "Healthy", "domain": "api.easyshop.echelonxventures.org", "timestamp": "'$(date -Iseconds)'"}\n';
             add_header Content-Type application/json;
         }
     }
@@ -812,14 +812,14 @@ log "Setting up SSL certificates for $DOMAIN..."
 sudo mkdir -p /var/www/certbot
 
 # Get SSL certificate
-sudo certbot --nginx -d easyshop.echelonxventure.org -d www.easyshop.echelonxventure.org -d api.easyshop.echelonxventure.org --email support@easyshop.echelonxventure.org --agree-tos --non-interactive --redirect
+sudo certbot --nginx -d easyshop.echelonxventures.org -d www.easyshop.echelonxventures.org -d api.easyshop.echelonxventures.org --email support@easyshop.echelonxventures.org --agree-tos --non-interactive --redirect
 
 if [ $? -eq 0 ]; then
     log "✓ SSL certificates obtained successfully"
 else
     log "✗ SSL certificate setup failed"
     log "Note: Manual SSL setup required after DNS propagation"
-    log "Run: sudo certbot --nginx -d easyshop.echelonxventure.org -d www.easyshop.echelonxventure.org -d api.easyshop.echelonxventure.org --email support@easyshop.echelonxventure.org --agree-tos --non-interactive --redirect"
+    log "Run: sudo certbot --nginx -d easyshop.echelonxventures.org -d www.easyshop.echelonxventures.org -d api.easyshop.echelonxventures.org --email support@easyshop.echelonxventures.org --agree-tos --non-interactive --redirect"
 fi
 
 # 10. Set up SSL auto-renewal
@@ -882,9 +882,9 @@ check_service() {
     fi
 }
 
-check_service "API Gateway" "https://api.easyshop.echelonxventure.org/health"
-check_service "User Service" "https://api.easyshop.echelonxventure.org/user/health"
-check_service "Product Service" "https://api.easyshop.echelonxventure.org/product/health"
+check_service "API Gateway" "https://api.easyshop.echelonxventures.org/health"
+check_service "User Service" "https://api.easyshop.echelonxventures.org/user/health"
+check_service "Product Service" "https://api.easyshop.echelonxventures.org/product/health"
 
 # Check disk usage
 DISK_USAGE=$(df / | awk 'NR==2 {print $5}' | sed 's/%//g')
@@ -911,7 +911,7 @@ else
     # In a real implementation, you could send an email/SMS notification
 fi
 
-echo "[$TIMESTAMP] Health check completed for easyshop.echelonxventure.org" >> "$LOG_FILE"
+echo "[$TIMESTAMP] Health check completed for easyshop.echelonxventures.org" >> "$LOG_FILE"
 MONITOR_EOF
 
 chmod +x /home/opc/monitor.sh
@@ -924,10 +924,10 @@ log "Performing final verification..."
 
 echo ""
 echo "==========================================="
-echo "EASYSHOP DEPLOYMENT TO easyshop.echelonxventure.org COMPLETE!"
+echo "EASYSHOP DEPLOYMENT TO easyshop.echelonxventures.org COMPLETE!"
 echo "==========================================="
-echo "Domain: https://easyshop.echelonxventure.org"
-echo "API: https://api.easyshop.echelonxventure.org"
+echo "Domain: https://easyshop.echelonxventures.org"
+echo "API: https://api.easyshop.echelonxventures.org"
 echo "Services are running under PM2"
 echo ""
 echo "Check service status: pm2 status"
@@ -935,9 +935,9 @@ echo "View logs: pm2 logs"
 echo "Monitor: pm2 monit"
 echo ""
 echo "For frontend, upload React build to Hostinger public_html directory"
-echo "Frontend should be built with REACT_APP_API_BASE_URL=https://api.easyshop.echelonxventure.org"
+echo "Frontend should be built with REACT_APP_API_BASE_URL=https://api.easyshop.echelonxventures.org"
 echo ""
 echo "Deployment logs saved to: $LOG_FILE"
 echo "==========================================="
 
-log "Production deployment completed for easyshop.echelonxventure.org"
+log "Production deployment completed for easyshop.echelonxventures.org"

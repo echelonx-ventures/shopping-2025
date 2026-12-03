@@ -14,6 +14,8 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutUser } from '../store/slices/authSlice';
+import { productApi, loyaltyApi } from '../services/api';
+
 // Simple debounce utility (inline, since lodash is not installed)
 const debounce = (fn, delay) => {
   let timer;
@@ -22,8 +24,6 @@ const debounce = (fn, delay) => {
     timer = setTimeout(() => fn(...args), delay);
   };
 };
-import { productApi } from '../services/api';
-import { loyaltyApi } from '../services/api';
 
 const currencies = [
   { code: 'USD', label: '$ USD', symbol: '$' },

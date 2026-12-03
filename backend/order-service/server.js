@@ -29,9 +29,9 @@ app.use(helmet());
 const corsOptions = {
   origin: function (origin, callback) {
     const allowedOrigins = [
-      'https://easyshop.echelonxventure.org',
-      'https://www.easyshop.echelonxventure.org',
-      'https://api.easyshop.echelonxventure.org',
+      'https://easyshop.echelonxventures.org',
+      'https://www.easyshop.echelonxventures.org',
+      'https://api.easyshop.echelonxventures.org',
       'http://localhost:3000',
       'http://localhost:3001',
       'capacitor://localhost',
@@ -373,6 +373,28 @@ app.post('/', authenticateToken, async (req, res) => {
   }
 });
 
+// Health check endpoint (must stay above '/:order_id', which requires auth)
+app.get('/health', async (req, res) => {
+  try {
+    const health = await healthCheckAll();
+    const dbHealth = health.mysql || { status: 'unknown' };
+
+    res.json({
+      status: dbHealth.status === 'healthy' ? 'OK' : 'Degraded',
+      service: 'Order Service',
+      timestamp: new Date().toISOString(),
+      providers: health
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: 'Unhealthy',
+      service: 'Order Service',
+      timestamp: new Date().toISOString(),
+      error: error.message
+    });
+  }
+});
+
 // Get user's orders
 app.get('/my-orders', authenticateToken, async (req, res) => {
   try {
@@ -583,28 +605,6 @@ app.put('/:order_id/cancel', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Cancel order error:', error);
     res.status(500).json({ message: 'Internal server error' });
-  }
-});
-
-// Health check endpoint
-app.get('/health', async (req, res) => {
-  try {
-    const health = await healthCheckAll();
-    const dbHealth = health.mysql || { status: 'unknown' };
-
-    res.json({
-      status: dbHealth.status === 'healthy' ? 'OK' : 'Degraded',
-      service: 'Order Service',
-      timestamp: new Date().toISOString(),
-      providers: health
-    });
-  } catch (error) {
-    res.status(503).json({
-      status: 'Unhealthy',
-      service: 'Order Service',
-      timestamp: new Date().toISOString(),
-      error: error.message
-    });
   }
 });
 
