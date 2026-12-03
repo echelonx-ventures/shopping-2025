@@ -1,28 +1,48 @@
 # EasyShop E-Commerce Platform — CI/CD Pipeline
 #
-# Trigger: pushes to master
-# Jobs: Test -> Build -> Deploy (SSH)
+# Triggers: pushes to master, PRs to master
+# Jobs: Test -> Security Scan -> Build -> Staging Deploy -> Production Deploy
 #
 name: EasyShop CI/CD Pipeline
 
 on:
   push:
     branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # ============================================================
+  # TEST STAGE
+  # ============================================================
   test:
     name: Run Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
-        node-version: [18]
-    
+        node-version: [20]
+
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
 
     - name: Setup Node.js
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v4
       with:
         node-version: ${{ matrix.node-version }}
         cache: 'npm'
@@ -39,11 +59,13 @@ jobs:
           backend/loyalty-service/package-lock.json
           backend/admin-config-service/package-lock.json
           backend/admin-seller-service/package-lock.json
+          backend/search-service/package-lock.json
+          backend/shipping-service/package-lock.json
           frontend/web/package-lock.json
 
     - name: Install backend dependencies
       run: |
-        for service in api-gateway user-service product-service order-service payment-service notification-service reviews-service currency-service language-service loyalty-service admin-config-service admin-seller-service; do
+        for service in api-gateway user-service product-service order-service payment-service notification-service reviews-service currency-service language-service loyalty-service admin-config-service admin-seller-service search-service shipping-service; do
           echo "Installing $service..."
           cd backend/$service && npm ci && cd ../..
         done
@@ -51,110 +73,369 @@ jobs:
     - name: Install frontend dependencies
       run: cd frontend/web && npm ci && cd ../..
 
-    - name: Run tests
+    - name: Run backend tests
       run: |
-        for service in api-gateway user-service product-service order-service payment-service notification-service reviews-service currency-service language-service loyalty-service admin-config-service admin-seller-service; do
+        for service in api-gateway user-service product-service order-service payment-service notification-service reviews-service currency-service language-service loyalty-service admin-config-service admin-seller-service search-service shipping-service; do
           echo "Testing $service..."
-          cd backend/$service && npm test -- --passWithNoTests && cd ../..
+          cd backend/$service && npm test -- --passWithNoTests --watchAll=false && cd ../..
         done
-        cd frontend/web && npm test -- --passWithNoTests && cd ../..
 
-  build:
-    name: Build Frontend
+    - name: Run frontend tests
+      run: cd frontend/web && npm test -- --passWithNoTests --watchAll=false && cd ../..
+
+    - name: Run AI service tests
+      run: |
+        cd backend/ai-service
+        python3 -m pytest tests/ -v --tb=short
+        cd ../..
+
+  # ============================================================
+  # SECURITY SCAN STAGE
+  # ============================================================
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
     needs: test
-    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-      - name: Setup Node.js 18
-        uses: actions/setup-node@v3
-        with:
-          node-version: 18
-          cache: 'npm'
-          cache-dependency-path: frontend/web/package-lock.json
+    - name: Run npm audit on all services
+      run: |
+        for service in api-gateway user-service product-service order-service payment-service notification-service reviews-service currency-service language-service loyalty-service admin-config-service admin-seller-service search-service shipping-service; do
+          echo "Auditing $service..."
+          cd backend/$service && npm audit --audit-level=high || true && cd ../..
+        done
+        cd frontend/web && npm audit --audit-level=high || true && cd ../..
 
-      - name: Install frontend dependencies
-        run: cd frontend/web && npm ci && cd ../..
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+        severity: 'CRITICAL,HIGH'
 
-      - name: Build frontend
-        run: cd frontend/web && npm run build && cd ../..
+    - name: Upload Trivy results to GitHub Security
+      uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: 'trivy-results.sarif'
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v3
-        with:
-          name: frontend-build
-          path: frontend/web/build/
-          retention-days: 3
+    - name: Run Snyk security scan
+      uses: snyk/actions/node@master
+      if: env.SNYK_TOKEN != ''
+      env:
+        SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      with:
+        args: --severity-threshold=high
 
-  deploy:
+  # ============================================================
+  # BUILD STAGE
+  # ============================================================
+  build:
+    name: Build & Push Docker Images
+    runs-on: ubuntu-latest
+    needs: [test, security-scan]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - user-service
+          - product-service
+          - order-service
+          - payment-service
+          - notification-service
+          - reviews-service
+          - currency-service
+          - language-service
+          - loyalty-service
+          - admin-config-service
+          - admin-seller-service
+          - search-service
+          - shipping-service
+          - ai-service
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Log in to Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Extract metadata for Docker
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/${{ matrix.service }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+
+    - name: Build and push backend service
+      if: matrix.service != 'ai-service'
+      uses: docker/build-push-action@v5
+      with:
+        context: ./backend/${{ matrix.service }}
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Build and push AI service
+      if: matrix.service == 'ai-service'
+      uses: docker/build-push-action@v5
+      with:
+        context: ./backend/ai-service
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+  # ============================================================
+  # BUILD FRONTEND
+  # ============================================================
+  build-frontend:
+    name: Build & Push Frontend
+    runs-on: ubuntu-latest
+    needs: [test, security-scan]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 30
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Log in to Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Extract metadata for Frontend
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/frontend
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+
+    - name: Build and push frontend
+      uses: docker/build-push-action@v5
+      with:
+        context: ./frontend/web
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        build-args: |
+          REACT_APP_API_BASE_URL=${{ secrets.API_BASE_URL }}
+          REACT_APP_FRONTEND_URL=${{ secrets.FRONTEND_URL }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+  # ============================================================
+  # DEPLOY STAGING
+  # ============================================================
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: [build, build-frontend]
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
+    environment: staging
+    timeout-minutes: 30
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Deploy to Staging Server
+      uses: appleboy/ssh-action@v1
+      with:
+        host: ${{ secrets.STAGING_HOST }}
+        port: ${{ secrets.STAGING_PORT || '22' }}
+        username: ${{ secrets.STAGING_USER }}
+        key: ${{ secrets.STAGING_SSH_KEY }}
+        script: |
+          set -e
+          cd /home/opc/easyshop-staging
+
+          # Pull latest images
+          docker-compose -f docker-compose.staging.yml pull
+
+          # Deploy with zero-downtime
+          docker-compose -f docker-compose.staging.yml up -d --remove-orphans
+
+          # Wait for health checks
+          sleep 30
+
+          # Verify services
+          docker-compose -f docker-compose.staging.yml ps
+
+          # Run smoke tests
+          curl -f http://localhost:3000/health || exit 1
+          curl -f http://localhost:3001/health || exit 1
+          curl -f http://localhost:3002/health || exit 1
+
+  # ============================================================
+  # DEPLOY PRODUCTION
+  # ============================================================
+  deploy-production:
     name: Deploy to Production
-    needs: [test, build]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/master'
+    needs: [build, build-frontend, deploy-staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' || (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production')
+    environment: production
+    timeout-minutes: 30
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-      - name: Download frontend build artifact
-        uses: actions/download-artifact@v3
-        with:
-          name: frontend-build
-          path: frontend/web/build/
+    - name: Deploy to Production Server (OCI Always Free)
+      uses: appleboy/ssh-action@v1
+      with:
+        host: ${{ secrets.PROD_HOST }}
+        port: ${{ secrets.PROD_PORT || '22' }}
+        username: ${{ secrets.PROD_USER }}
+        key: ${{ secrets.PROD_SSH_KEY }}
+        script: |
+          set -e
+          cd /home/ubuntu/easyshop
 
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v0.1.5
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          port: ${{ secrets.DEPLOY_PORT || '22' }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          passphrase: ${{ secrets.DEPLOY_SSH_PASSPHRASE || '' }}
-          script: |
-            set -e
-            cd /home/opc/easyshop
+          # Pull latest images
+          docker-compose -f docker-compose.prod.yml pull
 
-            # Pull latest code
-            git pull origin master
+          # Blue-green deployment preparation
+          docker-compose -f docker-compose.prod.yml up -d --remove-orphans
 
-            # Install/update backend dependencies
-            for service in api-gateway user-service product-service order-service payment-service notification-service reviews-service currency-service language-service loyalty-service admin-config-service admin-seller-service; do
-              echo "Updating $service..."
-              cd backend/$service && npm ci --production && cd ../..
-            done
+          # Wait for health checks
+          sleep 45
 
-            # Deploy frontend build
-            rsync -avz --delete frontend/web/build/ /var/www/easyshop/html/
+          # Verify all services are healthy
+          docker-compose -f docker-compose.prod.yml ps
 
-            # Reload PM2 with updated ecosystem.config.js
-            pm2 reload ecosystem.config.js --update-env
+          # Run comprehensive health checks
+          for port in 3000 3001 3002 3003 3004 3005 3006 3007 3008 3009 3010 3011 3012 3013 8000; do
+            echo "Checking service on port $port..."
+            curl -f http://localhost:$port/health || exit 1
+          done
 
-            # Reload Nginx
-            sudo nginx -t && sudo systemctl reload nginx
+          # Verify API Gateway routes
+          curl -f https://api.easyshop.echelonxventures.org/health || exit 1
 
-            # Verify all services are running
-            pm2 status
+          # Reload Nginx
+          sudo nginx -t && sudo systemctl reload nginx
 
-      - name: Deployment notification
-        run: echo "Deployment to production completed successfully."
+          echo "Production deployment completed successfully!"
+
+    - name: Deployment notification
+      run: |
+        echo "✅ Deployment to production completed successfully!"
+        echo "🌐 Frontend: https://easyshop.echelonxventures.org"
+        echo "🔌 API: https://api.easyshop.echelonxventures.org"
 
   # ============================================================
-  # Environment Variables (set in GitHub Secrets)
+  # POST-DEPLOYMENT VALIDATION
   # ============================================================
-  # Required secrets:
-  #   DEPLOY_HOST       - SSH host of the production server
-  #   DEPLOY_PORT       - SSH port (default 22)
-  #   DEPLOY_USER       - SSH username (e.g. opc)
-  #   DEPLOY_SSH_KEY    - Private SSH key for authentication
-  #
-  # Application secrets:
-  #   DB_HOST           - MySQL database host
-  #   DB_PORT           - MySQL database port
-  #   DB_USER           - MySQL database user
-  #   DB_PASSWORD       - MySQL database password
-  #   DB_NAME           - MySQL database name
-  #   JWT_SECRET        - JWT signing secret
-  #   STRIPE_SECRET_KEY - Stripe API secret
-  #   EMAIL_USER        - SMTP email user
-  #   EMAIL_PASS        - SMTP email password
-  #   OPENAI_API_KEY    - OpenAI API key for AI service
+  post-deployment:
+    name: Post-Deployment Validation
+    runs-on: ubuntu-latest
+    needs: [deploy-production]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    timeout-minutes: 10
+    steps:
+    - name: Run smoke tests against production
+      run: |
+        # Test critical endpoints
+        curl -f https://easyshop.echelonxventures.org/ || exit 1
+        curl -f https://api.easyshop.echelonxventures.org/health || exit 1
+
+        # Test authentication flow
+        # Add more comprehensive smoke tests here
+
+    - name: Notify monitoring
+      run: |
+        # Send deployment notification to monitoring system
+        # e.g., PagerDuty, Slack, Discord webhook
+        echo "Production deployment validated successfully"
+
+# ============================================================
+# Environment Variables (set in GitHub Secrets)
+# ============================================================
+# Required secrets for ALL environments:
+#   STAGING_HOST          - SSH host of staging server
+#   STAGING_PORT          - SSH port (default 22)
+#   STAGING_USER          - SSH username
+#   STAGING_SSH_KEY       - Private SSH key for staging
+#
+#   PROD_HOST             - SSH host of production server (OCI instance)
+#   PROD_PORT             - SSH port (default 22)
+#   PROD_USER             - SSH username (e.g. opc)
+#   PROD_SSH_KEY          - Private SSH key for production
+#
+# Application secrets (stored in GitHub Secrets, injected at deploy time):
+#   DB_HOST               - MySQL database host (OCI MySQL endpoint)
+#   DB_PORT               - MySQL database port (3306)
+#   DB_USER               - MySQL database user
+#   DB_PASSWORD           - MySQL database password
+#   DB_NAME               - MySQL database name
+#   JWT_SECRET            - JWT signing secret (64+ chars)
+#   REDIS_HOST            - Redis host
+#   REDIS_PORT            - Redis port
+#   REDIS_PASSWORD        - Redis password
+#   STRIPE_SECRET_KEY     - Stripe API secret
+#   STRIPE_PUBLISHABLE_KEY - Stripe publishable key
+#   STRIPE_WEBHOOK_SECRET - Stripe webhook signing secret
+#   PAYPAL_CLIENT_ID      - PayPal client ID
+#   PAYPAL_SECRET         - PayPal secret
+#   PAYPAL_WEBHOOK_ID     - PayPal webhook ID
+#   EMAIL_HOST            - SMTP host
+#   EMAIL_PORT            - SMTP port
+#   EMAIL_USER            - SMTP username
+#   EMAIL_PASS            - SMTP password
+#   EMAIL_FROM            - From email address
+#   TWILIO_ACCOUNT_SID    - Twilio account SID
+#   TWILIO_AUTH_TOKEN     - Twilio auth token
+#   TWILIO_PHONE_NUMBER   - Twilio phone number
+#   FCM_SERVER_KEY        - Firebase Cloud Messaging server key
+#   OPENAI_API_KEY        - OpenAI API key
+#   GOOGLE_CLIENT_ID      - Google OAuth client ID
+#   GOOGLE_CLIENT_SECRET  - Google OAuth secret
+#   FACEBOOK_APP_ID       - Facebook App ID
+#   FACEBOOK_APP_SECRET   - Facebook App Secret
+#   EXCHANGE_RATE_API_KEY - Currency exchange API key
+#   FEDEX_API_KEY         - FedEx API key
+#   FEDEX_API_SECRET      - FedEx API secret
+#   FEDEX_ACCOUNT_NUMBER  - FedEx account number
+#   UPS_CLIENT_ID         - UPS client ID
+#   UPS_CLIENT_SECRET     - UPS client secret
+#   UPS_ACCOUNT_NUMBER    - UPS account number
+#   DHL_API_KEY           - DHL API key
+#   DHL_API_SECRET        - DHL API secret
+#   DHL_ACCOUNT_NUMBER    - DHL account number
+#   ELASTICSEARCH_NODE    - Elasticsearch endpoint
+#   MEILISEARCH_HOST      - Meilisearch endpoint
+#   MEILISEARCH_API_KEY   - Meilisearch API key
+#   API_BASE_URL          - https://api.easyshop.echelonxventures.org
+#   FRONTEND_URL          - https://easyshop.echelonxventures.org
+#   SNYK_TOKEN            - Snyk security token (optional)
+#   GRAFANA_ADMIN_PASSWORD - Grafana admin password

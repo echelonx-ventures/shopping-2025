@@ -1,18 +1,53 @@
-# Multi-Country, Multi-Currency Service for AI-Powered E-Commerce Platform
-# Built with Node.js, Express.js, and MySQL
+// Multi-Country, Multi-Currency Service for AI-Powered E-Commerce Platform
+// Built with Node.js, Express.js, and MySQL
+// Uses ProviderRegistry for database connection management
 
 const express = require('express');
-const mysql = require('mysql2/promise');
 const rateLimit = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const helmet = require('helmet');
+const cors = require('cors');
 require('dotenv').config();
+
+// Import shared provider infrastructure
+const {
+  initializeServiceProviders,
+  getRequiredProvider,
+  shutdownServiceProviders,
+  healthCheckAll,
+  ProviderRegistry
+} = require('../shared');
 
 const app = express();
 const PORT = process.env.PORT || 3008;
+const SERVICE_NAME = 'currency-service';
 
 // Middleware
 app.use(helmet());
+
+// Enable CORS for specified origins
+const corsOptions = {
+  origin: function (origin, callback) {
+    const allowedOrigins = [
+      'https://easyshop.echelonxventure.org',
+      'https://www.easyshop.echelonxventure.org',
+      'https://api.easyshop.echelonxventure.org',
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'capacitor://localhost',
+      'ionic://localhost'
+    ];
+
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+};
+app.use(cors(corsOptions));
+
 app.use(express.json({ limit: '10kb' }));
 
 // Rate limiting
@@ -22,16 +57,80 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
-// Database connection
-const db = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'ecommerce_platform',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0
+// Database provider (will be initialized on startup)
+let db = null;
+
+// ============================================
+// SERVICE INITIALIZATION
+// ============================================
+
+/**
+ * Initialize service providers (database, cache, etc.)
+ */
+async function initializeService() {
+  console.log(`[${SERVICE_NAME}] Starting service initialization...`);
+
+  try {
+    // Initialize providers through shared infrastructure
+    const providers = await initializeServiceProviders({
+      serviceName: SERVICE_NAME,
+      requiredProviders: ['mysql'],
+      customConfigs: {
+        mysql: {
+          host: process.env.DB_HOST || 'localhost',
+          port: parseInt(process.env.DB_PORT) || 3306,
+          user: process.env.DB_USER || 'root',
+          password: process.env.DB_PASSWORD || '',
+          database: process.env.DB_NAME || 'ecommerce_platform',
+          connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT) || 10,
+          queueLimit: 0,
+          waitForConnections: true,
+          connectTimeout: 10000,
+          ssl: process.env.DB_SSL === 'true',
+          timezone: process.env.DB_TIMEZONE || 'UTC',
+          multipleStatements: false,
+          dateStrings: true,
+          supportBigNumbers: true,
+          bigNumberStrings: true,
+        }
+      }
+    });
+
+    // Get database provider
+    db = getRequiredProvider('mysql');
+
+    console.log(`[${SERVICE_NAME}] Service initialized successfully`);
+    return providers;
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Failed to initialize service:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Graceful shutdown
+ */
+async function shutdownService() {
+  console.log(`[${SERVICE_NAME}] Shutting down...`);
+  try {
+    await shutdownServiceProviders();
+    console.log(`[${SERVICE_NAME}] Shutdown complete`);
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Shutdown error:`, error);
+  }
+}
+
+// Handle graceful shutdown
+process.on('SIGTERM', async () => {
+  await shutdownService();
+  process.exit(0);
 });
+
+process.on('SIGINT', async () => {
+  await shutdownService();
+  process.exit(0);
+});
+
 
 // JWT middleware for admin access
 const authenticateToken = (req, res, next) => {
@@ -101,7 +200,30 @@ const countries = {
   'CN': { name: 'China', currency: 'CNY', symbol: '¥', tax_rate: 0.13 }
 };
 
-// Routes
+// Currency names for display
+const currencyNames = {
+  'USD': 'US Dollar',
+  'EUR': 'Euro',
+  'GBP': 'British Pound Sterling',
+  'JPY': 'Japanese Yen',
+  'CAD': 'Canadian Dollar',
+  'AUD': 'Australian Dollar',
+  'CHF': 'Swiss Franc',
+  'CNY': 'Chinese Yuan',
+  'INR': 'Indian Rupee',
+  'BRL': 'Brazilian Real',
+  'MXN': 'Mexican Peso',
+  'KRW': 'South Korean Won',
+  'SGD': 'Singapore Dollar',
+  'NZD': 'New Zealand Dollar',
+  'TRY': 'Turkish Lira',
+  'ZAR': 'South African Rand'
+};
+
+
+// ============================================
+// ROUTES
+// ============================================
 
 // Get all supported countries
 app.get('/countries', async (req, res) => {
@@ -117,11 +239,11 @@ app.get('/countries', async (req, res) => {
 app.get('/countries/:country_code', async (req, res) => {
   try {
     const country_code = req.params.country_code.toUpperCase();
-    
+
     if (!countries[country_code]) {
       return res.status(404).json({ message: 'Country not supported' });
     }
-    
+
     res.json(countries[country_code]);
   } catch (error) {
     console.error('Get country error:', error);
@@ -138,7 +260,7 @@ app.get('/currencies', async (req, res) => {
       name: currencyNames[code] || code,
       rate_to_usd: currencyRates[code]
     }));
-    
+
     res.json(currencies);
   } catch (error) {
     console.error('Get currencies error:', error);
@@ -164,22 +286,22 @@ app.get('/currencies/rates', async (req, res) => {
 app.get('/currencies/convert', async (req, res) => {
   try {
     const { from, to, amount } = req.query;
-    
+
     if (!from || !to || !amount) {
       return res.status(400).json({ message: 'From currency, to currency, and amount are required' });
     }
-    
+
     if (!currencyRates[from] || !currencyRates[to]) {
       return res.status(400).json({ message: 'Unsupported currency code' });
     }
-    
+
     const fromRate = currencyRates[from];
     const toRate = currencyRates[to];
-    
+
     // Convert through USD as base
     const usdAmount = parseFloat(amount) / fromRate;
     const convertedAmount = usdAmount * toRate;
-    
+
     res.json({
       original_amount: parseFloat(amount),
       original_currency: from,
@@ -197,11 +319,11 @@ app.get('/currencies/convert', async (req, res) => {
 app.get('/shipping/:country_code', async (req, res) => {
   try {
     const country_code = req.params.country_code.toUpperCase();
-    
+
     if (!countries[country_code]) {
       return res.status(404).json({ message: 'Country not supported' });
     }
-    
+
     // Shipping options by country (simplified)
     const shippingOptions = {
       'US': [
@@ -226,9 +348,9 @@ app.get('/shipping/:country_code', async (req, res) => {
         { id: 'express', name: 'Express Shipping', cost: 15.99, delivery_time: '5-7 business days' }
       ]
     };
-    
+
     const options = shippingOptions[country_code] || shippingOptions.default;
-    
+
     res.json({
       country: country_code,
       options
@@ -243,13 +365,13 @@ app.get('/shipping/:country_code', async (req, res) => {
 app.get('/tax/:country_code', async (req, res) => {
   try {
     const country_code = req.params.country_code.toUpperCase();
-    
+
     if (!countries[country_code]) {
       return res.status(404).json({ message: 'Country not supported' });
     }
-    
+
     const country = countries[country_code];
-    
+
     res.json({
       country: country.name,
       country_code: country_code,
@@ -274,7 +396,7 @@ app.get('/taxes', async (req, res) => {
         currency: country.currency
       };
     }
-    
+
     res.json(taxes);
   } catch (error) {
     console.error('Get all taxes error:', error);
@@ -287,38 +409,37 @@ app.get('/pricing/:prod_id', async (req, res) => {
   try {
     const { prod_id } = req.params;
     const { country_code = 'US' } = req.query;
-    
+
     // Get product from database
-    const [products] = await db.execute(
+    const product = await db.queryOne(
       'SELECT prod_id, name, price, sale_price, currency as base_currency FROM products WHERE prod_id = ?',
       [prod_id]
     );
-    
-    if (products.length === 0) {
+
+    if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
-    
-    const product = products[0];
+
     const targetCountry = countries[country_code.toUpperCase()];
-    
+
     if (!targetCountry) {
       return res.status(400).json({ message: 'Country not supported' });
     }
-    
+
     // Convert prices to target country's currency
     const convertPrice = (price, fromCurrency, toCurrency) => {
       if (!price) return null;
       const fromRate = currencyRates[fromCurrency] || 1;
       const toRate = currencyRates[toCurrency] || 1;
-      
+
       // Convert through USD as base
       const usdAmount = price / fromRate;
       return parseFloat((usdAmount * toRate).toFixed(2));
     };
-    
+
     const localizedPrice = convertPrice(product.price, product.base_currency || 'USD', targetCountry.currency);
     const localizedSalePrice = convertPrice(product.sale_price, product.base_currency || 'USD', targetCountry.currency);
-    
+
     res.json({
       product_id: product.prod_id,
       product_name: product.name,
@@ -341,7 +462,7 @@ app.get('/pricing/:prod_id', async (req, res) => {
 // Get locale-specific product listings
 app.get('/products', async (req, res) => {
   try {
-    const { 
+    const {
       country_code = 'US',
       currency = 'USD',
       category_id,
@@ -358,8 +479,8 @@ app.get('/products', async (req, res) => {
     const targetCurrency = currency || targetCountry.currency;
 
     // Build query for products
-    let query = `SELECT p.*, c.name as category_name FROM products p 
-                 LEFT JOIN categories c ON p.category_id = c.cat_id 
+    let query = `SELECT p.*, c.name as category_name FROM products p
+                 LEFT JOIN categories c ON p.category_id = c.cat_id
                  WHERE p.is_active = TRUE AND p.is_deleted = FALSE`;
     const params = [];
 
@@ -373,7 +494,7 @@ app.get('/products', async (req, res) => {
       // Convert min/max prices from target currency to USD for database comparison
       const usdMinPrice = min_price ? parseFloat(min_price) / currencyRates[targetCurrency] : null;
       const usdMaxPrice = max_price ? parseFloat(max_price) / currencyRates[targetCurrency] : null;
-      
+
       if (usdMinPrice) {
         query += ' AND p.price >= ?';
         params.push(usdMinPrice);
@@ -393,14 +514,14 @@ app.get('/products', async (req, res) => {
     // Add sorting
     const validSortFields = ['name', 'price', 'rating', 'created_at', 'updated_at'];
     const validOrder = ['ASC', 'DESC'];
-    
+
     if (!validSortFields.includes(sort_by)) {
       return res.status(400).json({ message: 'Invalid sort field' });
     }
     if (!validOrder.includes(order.toUpperCase())) {
       return res.status(400).json({ message: 'Invalid order value' });
     }
-    
+
     query += ` ORDER BY p.${sort_by} ${order}`;
 
     // Add pagination
@@ -408,7 +529,7 @@ app.get('/products', async (req, res) => {
     query += ' LIMIT ? OFFSET ?';
     params.push(parseInt(limit), offset);
 
-    const [products] = await db.execute(query, params);
+    const products = await db.queryAll(query, params);
 
     // Apply currency conversion to prices
     const localizedProducts = products.map(product => {
@@ -416,7 +537,7 @@ app.get('/products', async (req, res) => {
         if (!price) return null;
         return parseFloat((price * currencyRates[targetCurrency]).toFixed(2));
       };
-      
+
       return {
         ...product,
         localized_price: convertPrice(product.price),
@@ -446,9 +567,9 @@ app.get('/products', async (req, res) => {
     if (search) {
       countQuery += ' AND (p.name LIKE ? OR p.description LIKE ? OR p.short_description LIKE ?)';
     }
-    
-    const [countResult] = await db.execute(countQuery, countParams);
-    const total = countResult[0].total;
+
+    const countResult = await db.queryOne(countQuery, countParams);
+    const total = countResult.total;
 
     res.json({
       products: localizedProducts,
@@ -475,18 +596,18 @@ app.get('/products', async (req, res) => {
 app.put('/settings/currency', authenticateToken, requireRole(['admin']), async (req, res) => {
   try {
     const { rates } = req.body;
-    
+
     if (!rates || typeof rates !== 'object') {
       return res.status(400).json({ message: 'Valid currency rates object is required' });
     }
-    
+
     // Update currency rates (in production, rates would come from external API)
     for (const [currency, rate] of Object.entries(rates)) {
       if (typeof rate === 'number' && rate > 0) {
         currencyRates[currency] = rate;
       }
     }
-    
+
     res.json({
       message: 'Currency rates updated successfully',
       updated_rates: currencyRates,
@@ -502,7 +623,7 @@ app.put('/settings/currency', authenticateToken, requireRole(['admin']), async (
 app.get('/locales', async (req, res) => {
   try {
     const locales = {};
-    
+
     for (const [countryCode, country] of Object.entries(countries)) {
       locales[countryCode] = {
         country_name: country.name,
@@ -512,7 +633,7 @@ app.get('/locales', async (req, res) => {
         supported: true
       };
     }
-    
+
     res.json(locales);
   } catch (error) {
     console.error('Get locales error:', error);
@@ -521,35 +642,28 @@ app.get('/locales', async (req, res) => {
 });
 
 // Health check endpoint
-app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    service: 'Multi-Country, Multi-Currency Service', 
-    timestamp: new Date().toISOString(),
-    supported_countries: Object.keys(countries).length,
-    supported_currencies: Object.keys(currencyRates).length
-  });
-});
+app.get('/health', async (req, res) => {
+  try {
+    const health = await healthCheckAll();
+    const dbHealth = health.mysql || { status: 'unknown' };
 
-// Currency names for display
-const currencyNames = {
-  'USD': 'US Dollar',
-  'EUR': 'Euro',
-  'GBP': 'British Pound Sterling',
-  'JPY': 'Japanese Yen',
-  'CAD': 'Canadian Dollar',
-  'AUD': 'Australian Dollar',
-  'CHF': 'Swiss Franc',
-  'CNY': 'Chinese Yuan',
-  'INR': 'Indian Rupee',
-  'BRL': 'Brazilian Real',
-  'MXN': 'Mexican Peso',
-  'KRW': 'South Korean Won',
-  'SGD': 'Singapore Dollar',
-  'NZD': 'New Zealand Dollar',
-  'TRY': 'Turkish Lira',
-  'ZAR': 'South African Rand'
-};
+    res.json({
+      status: dbHealth.status === 'healthy' ? 'OK' : 'Degraded',
+      service: 'Multi-Country, Multi-Currency Service',
+      timestamp: new Date().toISOString(),
+      supported_countries: Object.keys(countries).length,
+      supported_currencies: Object.keys(currencyRates).length,
+      providers: health
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: 'Unhealthy',
+      service: 'Multi-Country, Multi-Currency Service',
+      timestamp: new Date().toISOString(),
+      error: error.message
+    });
+  }
+});
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -562,6 +676,27 @@ app.use('*', (req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Multi-Country, Multi-Currency Service is running on port ${PORT}`);
-});
+// Export app and initialization functions for testing
+module.exports = app;
+module.exports.initializeService = initializeService;
+module.exports.shutdownService = shutdownService;
+
+// Allow setting db for testing
+module.exports.__setDb = (database) => {
+  db = database;
+};
+
+// Only start server if not in test mode
+if (process.env.NODE_ENV !== 'test') {
+  // Initialize service and start server
+  initializeService()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Multi-Country, Multi-Currency Service is running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error(`[${SERVICE_NAME}] Failed to start:`, error);
+      process.exit(1);
+    });
+}

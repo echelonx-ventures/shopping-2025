@@ -1,0 +1,33 @@
+{
+  "name": "@easyshop/shared",
+  "version": "1.0.0",
+  "description": "Shared components for EasyShop microservices - Provider Registry, Factory, Health Checks, Tenant Resolution",
+  "main": "index.js",
+  "scripts": {
+    "test": "jest"
+  },
+  "keywords": [
+    "ecommerce",
+    "microservices",
+    "provider-registry",
+    "health-check",
+    "tenant-resolution",
+    "easyshop"
+  ],
+  "author": "EasyShop Development Team",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "ioredis": "^5.3.2",
+    "mysql2": "^3.6.0"
+  },
+  "devDependencies": {
+    "jest": "^29.6.2",
+    "supertest": "^6.3.3"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "setupFiles": ["<rootDir>/tests/setup.js"],
+    "testMatch": ["<rootDir>/tests/**/*.test.js"]
+  }
+}

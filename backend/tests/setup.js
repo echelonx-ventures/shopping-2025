@@ -20,6 +20,20 @@ const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = 'test_secret_key';
 process.env.NODE_ENV = 'test';
 
+// Force localhost service URLs for API Gateway tests to avoid external calls
+process.env.USER_SERVICE_URL = 'http://localhost:3001';
+process.env.PRODUCT_SERVICE_URL = 'http://localhost:3002';
+process.env.ORDER_SERVICE_URL = 'http://localhost:3003';
+process.env.PAYMENT_SERVICE_URL = 'http://localhost:3004';
+process.env.NOTIFICATION_SERVICE_URL = 'http://localhost:3005';
+process.env.ADMIN_CONFIG_SERVICE_URL = 'http://localhost:3006';
+process.env.REVIEWS_SERVICE_URL = 'http://localhost:3007';
+process.env.CURRENCY_SERVICE_URL = 'http://localhost:3008';
+process.env.LANGUAGE_SERVICE_URL = 'http://localhost:3009';
+process.env.LOYALTY_SERVICE_URL = 'http://localhost:3010';
+process.env.AI_SERVICE_URL = 'http://localhost:8000';
+process.env.ADMIN_SELLER_SERVICE_URL = 'http://localhost:3011';
+
 // ---------------------------------------------------------------------------
 // Mock mysql2/promise
 // ---------------------------------------------------------------------------

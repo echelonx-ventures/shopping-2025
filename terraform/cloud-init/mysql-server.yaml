@@ -1,0 +1,70 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - mysql-server-8.0
+  - ufw
+  - prometheus-node-exporter
+
+write_files:
+  - path: /etc/mysql/mysql.conf.d/mysqld.cnf
+    content: |
+      [mysqld]
+      bind-address = 0.0.0.0
+      port = 3306
+      max_connections = 500
+      innodb_buffer_pool_size = 10G
+      innodb_log_file_size = 1G
+      innodb_flush_log_at_trx_commit = 2
+      innodb_flush_method = O_DIRECT
+      query_cache_type = 0
+      query_cache_size = 0
+      slow_query_log = 1
+      slow_query_log_file = /var/log/mysql/slow.log
+      long_query_time = 2
+      log_queries_not_using_indexes = 1
+      default-authentication-plugin = mysql_native_password
+    permissions: '0644'
+
+  - path: /etc/systemd/system/mysql.service.d/override.conf
+    content: |
+      [Service]
+      LimitNOFILE=65535
+      LimitNPROC=65535
+    permissions: '0644'
+
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable mysql
+  - systemctl restart mysql
+
+  # Setup MySQL users and databases
+  - |
+    mysql -u root -e "
+      CREATE DATABASE IF NOT EXISTS ecommerce_platform CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+      CREATE USER IF NOT EXISTS 'ecommerce_user'@'%' IDENTIFIED BY '${db_password}';
+      GRANT ALL PRIVILEGES ON ecommerce_platform.* TO 'ecommerce_user'@'%';
+      FLUSH PRIVILEGES;
+    "
+
+  # Configure UFW for MySQL
+  - ufw allow from 10.0.0.0/16 to any port 3306
+  - ufw allow 22/tcp
+  - ufw --force enable
+
+  # Setup log rotation
+  - |
+    cat > /etc/logrotate.d/mysql << 'EOF'
+    /var/log/mysql/*.log {
+      daily
+      rotate 30
+      compress
+      delaycompress
+      missingok
+      notifempty
+      create 0640 mysql mysql
+    }
+    EOF
+
+final_message: "MySQL server setup complete."

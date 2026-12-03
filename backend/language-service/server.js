@@ -1,18 +1,53 @@
-# Multi-Language Support Service for AI-Powered E-Commerce Platform
-# Built with Node.js, Express.js, and MySQL
+// Multi-Language Support Service for AI-Powered E-Commerce Platform
+// Built with Node.js, Express.js, and MySQL
+// Uses ProviderRegistry for database connection management
 
 const express = require('express');
-const mysql = require('mysql2/promise');
 const rateLimit = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const helmet = require('helmet');
+const cors = require('cors');
 require('dotenv').config();
+
+// Import shared provider infrastructure
+const {
+  initializeServiceProviders,
+  getRequiredProvider,
+  shutdownServiceProviders,
+  healthCheckAll,
+  ProviderRegistry
+} = require('../shared');
 
 const app = express();
 const PORT = process.env.PORT || 3009;
+const SERVICE_NAME = 'language-service';
 
 // Middleware
 app.use(helmet());
+
+// Enable CORS for specified origins
+const corsOptions = {
+  origin: function (origin, callback) {
+    const allowedOrigins = [
+      'https://easyshop.echelonxventure.org',
+      'https://www.easyshop.echelonxventure.org',
+      'https://api.easyshop.echelonxventure.org',
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'capacitor://localhost',
+      'ionic://localhost'
+    ];
+
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+};
+app.use(cors(corsOptions));
+
 app.use(express.json({ limit: '10kb' }));
 
 // Rate limiting
@@ -22,16 +57,8 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
-// Database connection
-const db = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'ecommerce_platform',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0
-});
+// Database provider (will be initialized on startup)
+let db = null;
 
 // JWT middleware
 const authenticateToken = (req, res, next) => {
@@ -228,7 +255,80 @@ const defaultTranslations = {
   }
 };
 
-// Routes
+// ============================================
+// SERVICE INITIALIZATION
+// ============================================
+
+/**
+ * Initialize service providers (database, cache, etc.)
+ */
+async function initializeService() {
+  console.log(`[${SERVICE_NAME}] Starting service initialization...`);
+
+  try {
+    // Initialize providers through shared infrastructure
+    const providers = await initializeServiceProviders({
+      serviceName: SERVICE_NAME,
+      requiredProviders: ['mysql'],
+      customConfigs: {
+        mysql: {
+          host: process.env.DB_HOST || 'localhost',
+          port: parseInt(process.env.DB_PORT) || 3306,
+          user: process.env.DB_USER || 'root',
+          password: process.env.DB_PASSWORD || '',
+          database: process.env.DB_NAME || 'ecommerce_platform',
+          connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT) || 10,
+          queueLimit: 0,
+          waitForConnections: true,
+          connectTimeout: 10000,
+          ssl: process.env.DB_SSL === 'true',
+          timezone: process.env.DB_TIMEZONE || 'UTC',
+          multipleStatements: false,
+          dateStrings: true,
+          supportBigNumbers: true,
+          bigNumberStrings: true,
+        }
+      }
+    });
+
+    // Get database provider
+    db = getRequiredProvider('mysql');
+
+    console.log(`[${SERVICE_NAME}] Service initialized successfully`);
+    return providers;
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Failed to initialize service:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Graceful shutdown
+ */
+async function shutdownService() {
+  console.log(`[${SERVICE_NAME}] Shutting down...`);
+  try {
+    await shutdownServiceProviders();
+    console.log(`[${SERVICE_NAME}] Shutdown complete`);
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Shutdown error:`, error);
+  }
+}
+
+// Handle graceful shutdown
+process.on('SIGTERM', async () => {
+  await shutdownService();
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  await shutdownService();
+  process.exit(0);
+});
+
+// ============================================
+// ROUTES
+// ============================================
 
 // Get all supported languages
 app.get('/languages', async (req, res) => {
@@ -239,7 +339,7 @@ app.get('/languages', async (req, res) => {
       native_name: details.native_name,
       flag: details.flag
     }));
-    
+
     res.json(languages);
   } catch (error) {
     console.error('Get languages error:', error);
@@ -251,11 +351,11 @@ app.get('/languages', async (req, res) => {
 app.get('/languages/:lang_code', async (req, res) => {
   try {
     const lang_code = req.params.lang_code.toLowerCase();
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     res.json({
       code: lang_code,
       name: supportedLanguages[lang_code].name,
@@ -273,14 +373,14 @@ app.get('/languages/:lang_code', async (req, res) => {
 app.get('/translations/:lang_code', async (req, res) => {
   try {
     const lang_code = req.params.lang_code.toLowerCase();
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     // Get translations from database or default
     const translations = defaultTranslations[lang_code] || defaultTranslations.en;
-    
+
     res.json({
       language: lang_code,
       translations
@@ -296,14 +396,14 @@ app.get('/translation/:lang_code/:key', async (req, res) => {
   try {
     const lang_code = req.params.lang_code.toLowerCase();
     const key = req.params.key;
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     const translations = defaultTranslations[lang_code] || defaultTranslations.en;
     const translation = translations[key] || defaultTranslations.en[key] || key;
-    
+
     res.json({
       key,
       translation,
@@ -319,27 +419,25 @@ app.get('/translation/:lang_code/:key', async (req, res) => {
 app.get('/product-translations/:prod_id/:lang_code', async (req, res) => {
   try {
     const { prod_id, lang_code } = req.params;
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     // Get product from database
-    const [products] = await db.execute(
+    const product = await db.queryOne(
       'SELECT prod_id, name, description, short_description, category_id FROM products WHERE prod_id = ?',
       [prod_id]
     );
-    
-    if (products.length === 0) {
+
+    if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
-    
-    const product = products[0];
-    
+
     // In a real implementation, we would have a separate table for product translations
     // For now, we'll return the original text as is
     // But in a real app, we'd look up the translated version
-    
+
     res.json({
       product_id: product.prod_id,
       name: product.name, // In real app, this would be the translated name
@@ -363,22 +461,22 @@ app.get('/product-translations/:prod_id/:lang_code', async (req, res) => {
 app.post('/translations', async (req, res) => {
   try {
     const { lang_code, keys } = req.body;
-    
+
     if (!lang_code || !Array.isArray(keys) || keys.length === 0) {
       return res.status(400).json({ message: 'Language code and keys array are required' });
     }
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     const translations = {};
     const langTranslations = defaultTranslations[lang_code] || defaultTranslations.en;
-    
+
     for (const key of keys) {
       translations[key] = langTranslations[key] || defaultTranslations.en[key] || key;
     }
-    
+
     res.json({
       language: lang_code,
       translations
@@ -394,23 +492,23 @@ app.put('/translations/:lang_code', authenticateToken, requireRole(['admin']), a
   try {
     const lang_code = req.params.lang_code.toLowerCase();
     const { key, value } = req.body;
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     if (!key || value === undefined) {
       return res.status(400).json({ message: 'Translation key and value are required' });
     }
-    
+
     // Initialize language translations if they don't exist
     if (!defaultTranslations[lang_code]) {
       defaultTranslations[lang_code] = { ...defaultTranslations.en };
     }
-    
+
     // Update translation
     defaultTranslations[lang_code][key] = value;
-    
+
     res.json({
       message: 'Translation updated successfully',
       language: lang_code,
@@ -428,25 +526,25 @@ app.put('/translations/:lang_code/bulk', authenticateToken, requireRole(['admin'
   try {
     const lang_code = req.params.lang_code.toLowerCase();
     const { translations } = req.body;
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     if (!translations || typeof translations !== 'object') {
       return res.status(400).json({ message: 'Translations object is required' });
     }
-    
+
     // Initialize language translations if they don't exist
     if (!defaultTranslations[lang_code]) {
       defaultTranslations[lang_code] = { ...defaultTranslations.en };
     }
-    
+
     // Update translations
     for (const [key, value] of Object.entries(translations)) {
       defaultTranslations[lang_code][key] = value;
     }
-    
+
     res.json({
       message: 'Translations updated successfully',
       language: lang_code,
@@ -462,23 +560,23 @@ app.put('/translations/:lang_code/bulk', authenticateToken, requireRole(['admin'
 app.get('/locales', async (req, res) => {
   try {
     const locales = {};
-    
+
     for (const [langCode, langDetails] of Object.entries(supportedLanguages)) {
       const translationCount = Object.keys(defaultTranslations[langCode] || {}).length;
       const defaultCount = Object.keys(defaultTranslations.en).length;
-      
+
       locales[langCode] = {
         name: langDetails.name,
         native_name: langDetails.native_name,
         flag: langDetails.flag,
-        translation_completion: translationCount > 0 ? 
+        translation_completion: translationCount > 0 ?
           Math.round((translationCount / defaultCount) * 100) : 0,
         total_keys: defaultCount,
         translated_keys: translationCount,
         is_active: translationCount > 0
       };
     }
-    
+
     res.json(locales);
   } catch (error) {
     console.error('Get locales error:', error);
@@ -490,18 +588,17 @@ app.get('/locales', async (req, res) => {
 app.get('/user-settings', authenticateToken, async (req, res) => {
   try {
     // Get user's preferred language from database
-    const [users] = await db.execute(
+    const user = await db.queryOne(
       'SELECT user_id, email, preferred_language FROM users WHERE user_id = ?',
       [req.user.user_id]
     );
-    
-    if (users.length === 0) {
+
+    if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
-    
-    const user = users[0];
+
     const preferredLang = user.preferred_language || 'en';
-    
+
     res.json({
       user_id: user.user_id,
       preferred_language: preferredLang,
@@ -518,21 +615,21 @@ app.get('/user-settings', authenticateToken, async (req, res) => {
 app.put('/user-settings', authenticateToken, async (req, res) => {
   try {
     const { preferred_language } = req.body;
-    
+
     if (!preferred_language || !supportedLanguages[preferred_language]) {
       return res.status(400).json({ message: 'Valid preferred language is required' });
     }
-    
+
     // Update user's language preference in database
-    const [result] = await db.execute(
+    const result = await db.query(
       'UPDATE users SET preferred_language = ? WHERE user_id = ?',
       [preferred_language, req.user.user_id]
     );
-    
+
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'User not found' });
     }
-    
+
     res.json({
       message: 'Language preference updated successfully',
       preferred_language
@@ -547,14 +644,14 @@ app.put('/user-settings', authenticateToken, async (req, res) => {
 app.get('/ui/:lang_code', async (req, res) => {
   try {
     const lang_code = req.params.lang_code.toLowerCase();
-    
+
     if (!supportedLanguages[lang_code]) {
       return res.status(404).json({ message: 'Language not supported' });
     }
-    
+
     // Get all UI translations for the requested language
     const uiTranslations = defaultTranslations[lang_code] || defaultTranslations.en;
-    
+
     res.json({
       language: lang_code,
       component_translations: {
@@ -636,14 +733,27 @@ app.get('/ui/:lang_code', async (req, res) => {
 });
 
 // Health check endpoint
-app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    service: 'Multi-Language Service', 
-    timestamp: new Date().toISOString(),
-    supported_languages: Object.keys(supportedLanguages).length,
-    total_translation_keys: Object.keys(defaultTranslations.en).length
-  });
+app.get('/health', async (req, res) => {
+  try {
+    const health = await healthCheckAll();
+    const dbHealth = health.mysql || { status: 'unknown' };
+
+    res.json({
+      status: dbHealth.status === 'healthy' ? 'OK' : 'Degraded',
+      service: 'Multi-Language Service',
+      timestamp: new Date().toISOString(),
+      supported_languages: Object.keys(supportedLanguages).length,
+      total_translation_keys: Object.keys(defaultTranslations.en).length,
+      providers: health
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: 'Unhealthy',
+      service: 'Multi-Language Service',
+      timestamp: new Date().toISOString(),
+      error: error.message
+    });
+  }
 });
 
 // Error handling middleware
@@ -657,6 +767,27 @@ app.use('*', (req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Multi-Language Service is running on port ${PORT}`);
-});
+// Export app and initialization functions for testing
+module.exports = app;
+module.exports.initializeService = initializeService;
+module.exports.shutdownService = shutdownService;
+
+// Allow setting db for testing
+module.exports.__setDb = (database) => {
+  db = database;
+};
+
+// Only start server if not in test mode
+if (process.env.NODE_ENV !== 'test') {
+  // Initialize service and start server
+  initializeService()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Multi-Language Service is running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error(`[${SERVICE_NAME}] Failed to start:`, error);
+      process.exit(1);
+    });
+}

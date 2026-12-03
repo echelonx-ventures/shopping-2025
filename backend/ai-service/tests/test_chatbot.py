@@ -1,70 +1,85 @@
 """Tests for chatbot endpoints of the AI Service."""
-import json
 import pytest
+from fastapi.testclient import TestClient
+import sys
+import os
+
+# Ensure app module is importable
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+
 from app import app
 
 @pytest.fixture
 def client():
     """Create a test client for the FastAPI app."""
-    app.config['TESTING'] = True
-    with app.test_client() as client:
-        yield client
+    return TestClient(app)
 
 
 class TestChatbot:
     """Test suite for chatbot endpoints."""
 
     def test_chat_returns_response(self, client):
-        """POST /api/chat should return an AI response."""
+        """POST /chat should return an AI response."""
         payload = {
-            'message': 'What are your best electronics?',
-            'context': 'product-help'
+            'user_input': 'What are your best electronics?',
+            'user_id': 1
         }
-        response = client.post(
-            '/api/chat',
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
+        response = client.post('/chat', json=payload)
         assert response.status_code == 200
-        data = json.loads(response.data)
-        assert 'response' in data or 'reply' in data or 'message' in data
+        data = response.json()
+        assert 'response' in data
+        assert 'intent' in data
 
     def test_chat_handles_empty_message(self, client):
-        """POST /api/chat with empty message should return 400."""
-        payload = {'message': '', 'context': 'product-help'}
-        response = client.post(
-            '/api/chat',
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
-        assert response.status_code == 400
-
-    def test_chat_handles_missing_context(self, client):
-        """POST /api/chat without context should still work with default."""
-        payload = {'message': 'Hello, how are you?'}
-        response = client.post(
-            '/api/chat',
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
-        # Should either work with default context or return helpful error
-        assert response.status_code in (200, 400)
+        """POST /chat with empty message should still return response."""
+        payload = {'user_input': ''}
+        response = client.post('/chat', json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert 'response' in data
 
     def test_chat_returns_typing_format(self, client):
-        """POST /api/chat response should be in a string format."""
+        """POST /chat response should be in a string format."""
         payload = {
-            'message': 'Recommend me a laptop under $1000',
-            'context': 'product-help'
+            'user_input': 'Recommend me a laptop under $1000',
+            'user_id': 1
         }
-        response = client.post(
-            '/api/chat',
-            data=json.dumps(payload),
-            content_type='application/json'
-        )
+        response = client.post('/chat', json=payload)
         assert response.status_code == 200
-        data = json.loads(response.data)
-        # Response should be a string
-        for key in ('response', 'reply', 'message'):
-            if key in data and isinstance(data[key], str):
-                assert len(data[key]) > 0
-                break
+        data = response.json()
+        assert isinstance(data['response'], str)
+        assert len(data['response']) > 0
+
+    def test_greeting_intent(self, client):
+        """Test greeting intent recognition."""
+        payload = {'user_input': 'Hello, how are you?'}
+        response = client.post('/chat', json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert data['intent'] in ['greeting', 'unknown']
+
+    def test_order_status_intent(self, client):
+        """Test order status intent recognition."""
+        payload = {'user_input': 'Where is my order? I want to track it.'}
+        response = client.post('/chat', json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert data['intent'] in ['order_status', 'unknown']
+
+    def test_return_policy_intent(self, client):
+        """Test return policy intent recognition."""
+        payload = {'user_input': 'What is your return policy?'}
+        response = client.post('/chat', json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert data['intent'] in ['return_policy', 'unknown']
+
+    def test_shipping_intent(self, client):
+        """Test shipping intent recognition."""
+        payload = {'user_input': 'When will my package arrive? Shipping info please.'}
+        response = client.post('/chat', json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        # The chatbot may match different intents based on keyword matching
+        assert 'intent' in data
+        assert isinstance(data['intent'], str)

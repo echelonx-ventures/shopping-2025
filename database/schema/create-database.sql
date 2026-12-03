@@ -19,7 +19,7 @@ CREATE TABLE users (
     is_active BOOLEAN DEFAULT TRUE,
     email_verified BOOLEAN DEFAULT FALSE,
     social_id VARCHAR(255), -- For social login
-    social_provider ENUM('google', 'facebook', 'twitter') NULL, -- Provider for social login
+    social_provider ENUM('google', 'facebook', 'twitter', 'apple', 'github', 'oidc') NULL, -- Provider for social login
     preferred_language VARCHAR(5) DEFAULT 'en',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

@@ -1,18 +1,53 @@
-# Order Service for AI-Powered E-Commerce Platform
-# Built with Node.js, Express.js, and MySQL
+// Order Service for AI-Powered E-Commerce Platform
+// Built with Node.js, Express.js, and MySQL
+// Uses ProviderRegistry for database connection management
 
 const express = require('express');
-const mysql = require('mysql2/promise');
 const rateLimit = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const helmet = require('helmet');
+const cors = require('cors');
 require('dotenv').config();
+
+// Import shared provider infrastructure
+const {
+  initializeServiceProviders,
+  getRequiredProvider,
+  shutdownServiceProviders,
+  healthCheckAll,
+  ProviderRegistry
+} = require('../shared');
 
 const app = express();
 const PORT = process.env.PORT || 3003;
+const SERVICE_NAME = 'order-service';
 
 // Middleware
 app.use(helmet());
+
+// Enable CORS for specified origins
+const corsOptions = {
+  origin: function (origin, callback) {
+    const allowedOrigins = [
+      'https://easyshop.echelonxventure.org',
+      'https://www.easyshop.echelonxventure.org',
+      'https://api.easyshop.echelonxventure.org',
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'capacitor://localhost',
+      'ionic://localhost'
+    ];
+
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+};
+app.use(cors(corsOptions));
+
 app.use(express.json({ limit: '10kb' }));
 
 // Rate limiting
@@ -22,16 +57,8 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
-// Database connection
-const db = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'ecommerce_platform',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0
-});
+// Database provider (will be initialized on startup)
+let db = null;
 
 // JWT middleware
 const authenticateToken = (req, res, next) => {
@@ -64,20 +91,93 @@ const requireRole = (roles) => {
 // Generate order number using the database function
 const generateOrderNumber = async () => {
   try {
-    const [rows] = await db.execute('SELECT generate_order_number() as order_number');
-    return rows[0].order_number;
+    const result = await db.queryOne('SELECT generate_order_number() as order_number');
+    return result.order_number;
   } catch (error) {
     console.error('Error generating order number:', error);
     // Fallback: generate a simple order number
     const date = new Date();
-    const dateString = date.getFullYear().toString() + 
-                      (date.getMonth() + 1).toString().padStart(2, '0') + 
+    const dateString = date.getFullYear().toString() +
+                      (date.getMonth() + 1).toString().padStart(2, '0') +
                       date.getDate().toString().padStart(2, '0');
     return `ORD${dateString}${Math.floor(100000 + Math.random() * 900000)}`;
   }
 };
 
-// Routes
+// ============================================
+// SERVICE INITIALIZATION
+// ============================================
+
+/**
+ * Initialize service providers (database, cache, etc.)
+ */
+async function initializeService() {
+  console.log(`[${SERVICE_NAME}] Starting service initialization...`);
+
+  try {
+    // Initialize providers through shared infrastructure
+    const providers = await initializeServiceProviders({
+      serviceName: SERVICE_NAME,
+      requiredProviders: ['mysql'],
+      customConfigs: {
+        mysql: {
+          host: process.env.DB_HOST || 'localhost',
+          port: parseInt(process.env.DB_PORT) || 3306,
+          user: process.env.DB_USER || 'root',
+          password: process.env.DB_PASSWORD || '',
+          database: process.env.DB_NAME || 'ecommerce_platform',
+          connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT) || 10,
+          queueLimit: 0,
+          waitForConnections: true,
+          connectTimeout: 10000,
+          ssl: process.env.DB_SSL === 'true',
+          timezone: process.env.DB_TIMEZONE || 'UTC',
+          multipleStatements: false,
+          dateStrings: true,
+          supportBigNumbers: true,
+          bigNumberStrings: true,
+        }
+      }
+    });
+
+    // Get database provider
+    db = getRequiredProvider('mysql');
+
+    console.log(`[${SERVICE_NAME}] Service initialized successfully`);
+    return providers;
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Failed to initialize service:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Graceful shutdown
+ */
+async function shutdownService() {
+  console.log(`[${SERVICE_NAME}] Shutting down...`);
+  try {
+    await shutdownServiceProviders();
+    console.log(`[${SERVICE_NAME}] Shutdown complete`);
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Shutdown error:`, error);
+  }
+}
+
+// Handle graceful shutdown
+process.on('SIGTERM', async () => {
+  await shutdownService();
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  await shutdownService();
+  process.exit(0);
+});
+
+// ============================================
+// ROUTES
+// ============================================
 
 // Create new order
 app.post('/', authenticateToken, async (req, res) => {
@@ -97,21 +197,21 @@ app.post('/', authenticateToken, async (req, res) => {
 
     // Verify user has the addresses
     if (billing_address_id) {
-      const [billingAddr] = await db.execute(
+      const billingAddr = await db.queryOne(
         'SELECT addr_id FROM user_addresses WHERE addr_id = ? AND user_id = ?',
         [billing_address_id, req.user.user_id]
       );
-      if (billingAddr.length === 0) {
+      if (!billingAddr) {
         return res.status(400).json({ message: 'Invalid billing address' });
       }
     }
 
     if (shipping_address_id) {
-      const [shippingAddr] = await db.execute(
+      const shippingAddr = await db.queryOne(
         'SELECT addr_id FROM user_addresses WHERE addr_id = ? AND user_id = ?',
         [shipping_address_id, req.user.user_id]
       );
-      if (shippingAddr.length === 0) {
+      if (!shippingAddr) {
         return res.status(400).json({ message: 'Invalid shipping address' });
       }
     }
@@ -122,23 +222,21 @@ app.post('/', authenticateToken, async (req, res) => {
 
     for (const item of items) {
       const { prod_id, quantity } = item;
-      
+
       if (quantity <= 0) {
         return res.status(400).json({ message: 'Quantity must be greater than 0' });
       }
 
       // Check product exists and get details
-      const [products] = await db.execute(
+      const product = await db.queryOne(
         'SELECT prod_id, name, price, stock_quantity FROM products WHERE prod_id = ? AND is_active = TRUE AND is_deleted = FALSE',
         [prod_id]
       );
 
-      if (products.length === 0) {
+      if (!product) {
         return res.status(400).json({ message: `Product with ID ${prod_id} not found` });
       }
 
-      const product = products[0];
-      
       // Check stock
       if (product.stock_quantity < quantity) {
         return res.status(400).json({ message: `Insufficient stock for ${product.name}` });
@@ -160,18 +258,16 @@ app.post('/', authenticateToken, async (req, res) => {
     let discount_amount = 0;
     let coupon_id = null;
     if (coupon_code) {
-      const [coupons] = await db.execute(
-        `SELECT coupon_id, discount_type, discount_value, minimum_order_amount, maximum_discount_amount, 
-         usage_limit, used_count FROM coupons WHERE code = ? AND is_active = TRUE 
+      const coupon = await db.queryOne(
+        `SELECT coupon_id, discount_type, discount_value, minimum_order_amount, maximum_discount_amount,
+         usage_limit, used_count FROM coupons WHERE code = ? AND is_active = TRUE
          AND start_date <= CURDATE() AND end_date >= CURDATE()`,
         [coupon_code]
       );
 
-      if (coupons.length === 0) {
+      if (!coupon) {
         return res.status(400).json({ message: 'Invalid or expired coupon' });
       }
-
-      const coupon = coupons[0];
 
       // Check minimum order amount
       if (subtotal < coupon.minimum_order_amount) {
@@ -210,14 +306,14 @@ app.post('/', authenticateToken, async (req, res) => {
       await conn.beginTransaction();
 
       // Insert order
-      const [orderResult] = await conn.execute(
+      const orderResult = await conn.query(
         `INSERT INTO orders (
-          order_number, user_id, billing_address_id, shipping_address_id, 
+          order_number, user_id, billing_address_id, shipping_address_id,
           subtotal, tax_amount, shipping_cost, discount_amount, total_amount, payment_method
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          order_number, req.user.user_id, billing_address_id || null, 
-          shipping_address_id || null, subtotal, tax_amount, 
+          order_number, req.user.user_id, billing_address_id || null,
+          shipping_address_id || null, subtotal, tax_amount,
           shipping_cost, discount_amount, total_amount, payment_method || null
         ]
       );
@@ -226,13 +322,13 @@ app.post('/', authenticateToken, async (req, res) => {
 
       // Insert order items
       for (const item of orderItems) {
-        await conn.execute(
+        await conn.query(
           'INSERT INTO order_items (order_id, prod_id, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?)',
           [order_id, item.prod_id, item.quantity, item.unit_price, item.total_price]
         );
 
         // Update product inventory
-        await conn.execute(
+        await conn.query(
           'UPDATE product_inventory SET stock_quantity = stock_quantity - ? WHERE prod_id = ? AND seller_id = (SELECT seller_id FROM products WHERE prod_id = ?)',
           [item.quantity, item.prod_id, item.prod_id]
         );
@@ -240,19 +336,19 @@ app.post('/', authenticateToken, async (req, res) => {
 
       // Update coupon usage if applicable
       if (coupon_id) {
-        await conn.execute(
+        await conn.query(
           'UPDATE coupons SET used_count = used_count + 1 WHERE coupon_id = ?',
           [coupon_id]
         );
 
-        await conn.execute(
+        await conn.query(
           'INSERT INTO coupon_usage (coupon_id, user_id, order_id) VALUES (?, ?, ?)',
           [coupon_id, req.user.user_id, order_id]
         );
       }
 
       // Clear user's cart
-      await conn.execute(
+      await conn.query(
         'DELETE FROM cart WHERE user_id = ?',
         [req.user.user_id]
       );
@@ -280,12 +376,12 @@ app.post('/', authenticateToken, async (req, res) => {
 // Get user's orders
 app.get('/my-orders', authenticateToken, async (req, res) => {
   try {
-    const [orders] = await db.execute(
-      `SELECT o.order_id, o.order_number, o.order_status, o.payment_status, o.total_amount, 
-       o.created_at, o.updated_at, 
+    const orders = await db.queryAll(
+      `SELECT o.order_id, o.order_number, o.order_status, o.payment_status, o.total_amount,
+       o.created_at, o.updated_at,
        (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id) as item_count
-       FROM orders o 
-       WHERE o.user_id = ? 
+       FROM orders o
+       WHERE o.user_id = ?
        ORDER BY o.created_at DESC`,
       [req.user.user_id]
     );
@@ -300,11 +396,11 @@ app.get('/my-orders', authenticateToken, async (req, res) => {
 // Get order by ID
 app.get('/:order_id', authenticateToken, async (req, res) => {
   try {
-    const [orders] = await db.execute(
+    const order = await db.queryOne(
       `SELECT o.*, u.first_name, u.last_name, u.email,
-       ba.address_line1 as billing_address_line1, ba.city as billing_city, 
+       ba.address_line1 as billing_address_line1, ba.city as billing_city,
        ba.state as billing_state, ba.country as billing_country, ba.postal_code as billing_postal_code,
-       sa.address_line1 as shipping_address_line1, sa.city as shipping_city, 
+       sa.address_line1 as shipping_address_line1, sa.city as shipping_city,
        sa.state as shipping_state, sa.country as shipping_country, sa.postal_code as shipping_postal_code
        FROM orders o
        LEFT JOIN users u ON o.user_id = u.user_id
@@ -314,14 +410,12 @@ app.get('/:order_id', authenticateToken, async (req, res) => {
       [req.params.order_id, req.user.user_id, req.user.user_type]
     );
 
-    if (orders.length === 0) {
+    if (!order) {
       return res.status(404).json({ message: 'Order not found' });
     }
 
-    const order = orders[0];
-
     // Get order items
-    const [items] = await db.execute(
+    const items = await db.queryAll(
       `SELECT oi.*, p.name as product_name, p.slug as product_slug,
        (SELECT image_url FROM product_images WHERE prod_id = oi.prod_id AND is_primary = TRUE LIMIT 1) as product_image
        FROM order_items oi
@@ -332,7 +426,7 @@ app.get('/:order_id', authenticateToken, async (req, res) => {
     );
 
     // Get payments for this order
-    const [payments] = await db.execute(
+    const payments = await db.queryAll(
       'SELECT payment_id, amount, payment_method, payment_status, transaction_id, created_at FROM payments WHERE order_id = ? ORDER BY created_at',
       [req.params.order_id]
     );
@@ -353,12 +447,12 @@ app.put('/:order_id/status', authenticateToken, requireRole(['admin', 'seller'])
   try {
     const { order_status } = req.body;
     const validStatuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
-    
+
     if (!validStatuses.includes(order_status)) {
       return res.status(400).json({ message: 'Invalid order status' });
     }
 
-    const [result] = await db.execute(
+    const result = await db.query(
       'UPDATE orders SET order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE order_id = ?',
       [order_status, req.params.order_id]
     );
@@ -386,7 +480,7 @@ app.get('/', authenticateToken, requireRole(['admin']), async (req, res) => {
       limit = 20
     } = req.query;
 
-    let query = `SELECT o.order_id, o.order_number, o.order_status, o.payment_status, 
+    let query = `SELECT o.order_id, o.order_number, o.order_status, o.payment_status,
                  o.total_amount, o.created_at, u.first_name, u.last_name, u.email
                  FROM orders o
                  LEFT JOIN users u ON o.user_id = u.user_id WHERE 1=1`;
@@ -419,7 +513,7 @@ app.get('/', authenticateToken, requireRole(['admin']), async (req, res) => {
     query += ' LIMIT ? OFFSET ?';
     params.push(parseInt(limit), offset);
 
-    const [orders] = await db.execute(query, params);
+    const orders = await db.queryAll(query, params);
 
     // Get total count for pagination
     let countQuery = 'SELECT COUNT(*) as total FROM orders o WHERE 1=1';
@@ -436,9 +530,9 @@ app.get('/', authenticateToken, requireRole(['admin']), async (req, res) => {
     if (date_to) {
       countQuery += ' AND o.created_at <= ?';
     }
-    
-    const [countResult] = await db.execute(countQuery, countParams);
-    const total = countResult[0].total;
+
+    const countResult = await db.queryOne(countQuery, countParams);
+    const total = countResult.total;
 
     res.json({
       orders,
@@ -459,25 +553,24 @@ app.get('/', authenticateToken, requireRole(['admin']), async (req, res) => {
 app.put('/:order_id/cancel', authenticateToken, async (req, res) => {
   try {
     // Check if order belongs to user or user is admin
-    const [orders] = await db.execute(
+    const order = await db.queryOne(
       'SELECT order_id, order_status FROM orders WHERE order_id = ? AND user_id = ?',
       [req.params.order_id, req.user.user_id]
     );
 
-    if (orders.length === 0) {
+    if (!order) {
       // Check if user is admin
       if (req.user.user_type !== 'admin') {
         return res.status(404).json({ message: 'Order not found' });
       }
     } else {
-      const order = orders[0];
       // Check if order can be cancelled (not already shipped/delivered)
       if (['shipped', 'delivered'].includes(order.order_status)) {
         return res.status(400).json({ message: 'Cannot cancel order that has been shipped or delivered' });
       }
     }
 
-    const [result] = await db.execute(
+    const result = await db.query(
       'UPDATE orders SET order_status = "cancelled", updated_at = CURRENT_TIMESTAMP WHERE order_id = ?',
       [req.params.order_id]
     );
@@ -494,8 +587,25 @@ app.put('/:order_id/cancel', authenticateToken, async (req, res) => {
 });
 
 // Health check endpoint
-app.get('/health', (req, res) => {
-  res.json({ status: 'OK', service: 'Order Service', timestamp: new Date().toISOString() });
+app.get('/health', async (req, res) => {
+  try {
+    const health = await healthCheckAll();
+    const dbHealth = health.mysql || { status: 'unknown' };
+
+    res.json({
+      status: dbHealth.status === 'healthy' ? 'OK' : 'Degraded',
+      service: 'Order Service',
+      timestamp: new Date().toISOString(),
+      providers: health
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: 'Unhealthy',
+      service: 'Order Service',
+      timestamp: new Date().toISOString(),
+      error: error.message
+    });
+  }
 });
 
 // Error handling middleware
@@ -509,6 +619,25 @@ app.use('*', (req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Order Service is running on port ${PORT}`);
-});
+// Export app for testing
+module.exports = app;
+
+// Allow test injection of mock database
+app.__setDb = (mockDb) => {
+  db = mockDb;
+};
+
+// Only start server if not in test mode
+if (process.env.NODE_ENV !== 'test') {
+  // Initialize service and start server
+  initializeService()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Order Service is running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error(`[${SERVICE_NAME}] Failed to start:`, error);
+      process.exit(1);
+    });
+}

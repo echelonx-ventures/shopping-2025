@@ -1,34 +1,55 @@
+/**
+ * Tests for User Service Auth Endpoints (Traditional Email/Password)
+ */
+
 const request = require('supertest');
-const app = require('../server');
-const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
+// Create shared mock pool
+const mockPool = {
+  execute: jest.fn(),
+  query: jest.fn(),
+  getConnection: jest.fn(),
+};
+
+const mockConnection = {
+  execute: jest.fn(),
+  beginTransaction: jest.fn(),
+  commit: jest.fn(),
+  rollback: jest.fn(),
+  release: jest.fn()
+};
+
+// Mock mysql2/promise to return our shared mock pool
 jest.mock('mysql2/promise', () => ({
-  createPool: jest.fn(() => ({
-    execute: jest.fn(),
-    query: jest.fn(),
-    getConnection: jest.fn(),
-  })),
+  createPool: jest.fn(() => mockPool),
 }));
 
-const mockPool = mysql.createPool();
+// Import app after mocking
+const app = require('../server');
 
 describe('User Service - Auth Endpoints', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPool.getConnection.mockResolvedValue(mockConnection);
+    mockPool.execute.mockReset();
+    mockConnection.execute.mockReset();
   });
 
   describe('POST /login', () => {
     it('should login with valid credentials and return 200 with token', async () => {
+      const passwordHash = await bcrypt.hash('password123', 12);
       const user = {
         user_id: 1,
         email: 'test@example.com',
-        password_hash: '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+        password_hash: passwordHash,
         first_name: 'John',
         last_name: 'Doe',
         user_type: 'customer',
         is_active: true,
+        email_verified: true,
+        social_provider: null
       };
 
       mockPool.execute.mockResolvedValue([[user], []]);
@@ -37,26 +58,24 @@ describe('User Service - Auth Endpoints', () => {
         .post('/login')
         .send({ email: 'test@example.com', password: 'password123' });
 
-      // Since login route may not be implemented yet, we expect 404 (route not found)
-      // or if implemented, 200/401. We'll test the expected interface.
-      if (response.status === 404) {
-        // Route not implemented yet - test passes as placeholder
-        expect(response.body).toHaveProperty('message');
-      } else {
-        expect(response.status).toBe(200);
-        expect(response.body).toHaveProperty('token');
-      }
+      expect(response.status).toBe(200);
+      expect(response.body.message).toBe('Login successful');
+      expect(response.body.user).toBeDefined();
+      expect(response.body.token).toBeDefined();
     });
 
     it('should return 401 for wrong password', async () => {
+      const passwordHash = await bcrypt.hash('password123', 12);
       const user = {
         user_id: 1,
         email: 'test@example.com',
-        password_hash: '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+        password_hash: passwordHash,
         first_name: 'John',
         last_name: 'Doe',
         user_type: 'customer',
         is_active: true,
+        email_verified: true,
+        social_provider: null
       };
 
       mockPool.execute.mockResolvedValue([[user], []]);
@@ -65,19 +84,61 @@ describe('User Service - Auth Endpoints', () => {
         .post('/login')
         .send({ email: 'test@example.com', password: 'wrongpassword' });
 
-      if (response.status === 404) {
-        expect(response.body).toHaveProperty('message');
-      } else {
-        expect(response.status).toBe(401);
-        expect(response.body).toHaveProperty('message');
-      }
+      expect(response.status).toBe(401);
+      expect(response.body.message).toBe('Invalid credentials');
+    });
+
+    it('should return 401 for non-existent user', async () => {
+      mockPool.execute.mockResolvedValue([[], []]);
+
+      const response = await request(app)
+        .post('/login')
+        .send({ email: 'nonexistent@example.com', password: 'password123' });
+
+      expect(response.status).toBe(401);
+      expect(response.body.message).toBe('Invalid credentials');
+    });
+
+    it('should return 401 for social-only account', async () => {
+      const user = {
+        user_id: 1,
+        email: 'social@example.com',
+        password_hash: null, // No password for social login
+        first_name: 'Social',
+        last_name: 'User',
+        user_type: 'customer',
+        is_active: true,
+        email_verified: true,
+        social_provider: 'google'
+      };
+
+      mockPool.execute.mockResolvedValue([[user], []]);
+
+      const response = await request(app)
+        .post('/login')
+        .send({ email: 'social@example.com', password: 'password123' });
+
+      expect(response.status).toBe(401);
+      expect(response.body.message).toContain('social login');
     });
   });
 
   describe('POST /register', () => {
     it('should register a new user and return 201', async () => {
       // No existing user with this email
-      mockPool.execute.mockResolvedValueOnce([[], []]);
+      mockPool.execute
+        .mockResolvedValueOnce([[], []]) // SELECT email check
+        .mockResolvedValueOnce([{ insertId: 1 }, []]) // INSERT
+        .mockResolvedValueOnce([[{
+          user_id: 1,
+          email: 'newuser@example.com',
+          first_name: 'New',
+          last_name: 'User',
+          user_type: 'customer',
+          is_active: true,
+          email_verified: false,
+          social_provider: null
+        }], []]); // SELECT after insert
 
       const response = await request(app)
         .post('/register')
@@ -88,12 +149,50 @@ describe('User Service - Auth Endpoints', () => {
           last_name: 'User',
         });
 
-      if (response.status === 404) {
-        expect(response.body).toHaveProperty('message');
-      } else {
-        expect(response.status).toBe(201);
-        expect(response.body).toHaveProperty('message');
-      }
+      expect(response.status).toBe(201);
+      expect(response.body.message).toBe('Registration successful');
+      expect(response.body.user).toBeDefined();
+      expect(response.body.token).toBeDefined();
+    });
+
+    it('should return 400 for missing fields', async () => {
+      const response = await request(app)
+        .post('/register')
+        .send({
+          email: 'newuser@example.com',
+          // missing password, first_name, last_name
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('All fields are required');
+    });
+
+    it('should return 400 for invalid email format', async () => {
+      const response = await request(app)
+        .post('/register')
+        .send({
+          email: 'invalid-email',
+          password: 'password123',
+          first_name: 'New',
+          last_name: 'User',
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Invalid email format');
+    });
+
+    it('should return 400 for weak password', async () => {
+      const response = await request(app)
+        .post('/register')
+        .send({
+          email: 'newuser@example.com',
+          password: 'weak',
+          first_name: 'New',
+          last_name: 'User',
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Password must be at least 8 characters');
     });
 
     it('should return 409 for duplicate email', async () => {
@@ -109,12 +208,8 @@ describe('User Service - Auth Endpoints', () => {
           last_name: 'User',
         });
 
-      if (response.status === 404) {
-        expect(response.body).toHaveProperty('message');
-      } else {
-        expect(response.status).toBe(409);
-        expect(response.body).toHaveProperty('message');
-      }
+      expect(response.status).toBe(409);
+      expect(response.body.message).toBe('Email already registered');
     });
   });
 
@@ -126,11 +221,87 @@ describe('User Service - Auth Endpoints', () => {
         .post('/forgot-password')
         .send({ email: 'test@example.com' });
 
-      if (response.status === 404) {
-        expect(response.body).toHaveProperty('message');
-      } else {
+      expect(response.status).toBe(200);
+      expect(response.body.message).toContain('reset link has been sent');
+    });
+  });
+
+  describe('POST /reset-password', () => {
+    it('should reset password with valid token', async () => {
+      const resetToken = jwt.sign(
+        { user_id: 1, email: 'test@example.com', type: 'password_reset' },
+        'fallback_secret_key',
+        { expiresIn: '1h' }
+      );
+
+      mockPool.execute.mockResolvedValue([{ affectedRows: 1 }, []]);
+
+      const response = await request(app)
+        .post('/reset-password')
+        .send({ token: resetToken, password: 'newpassword123' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.message).toBe('Password reset successful');
+    });
+
+    it('should return 400 for invalid token', async () => {
+      const response = await request(app)
+        .post('/reset-password')
+        .send({ token: 'invalid-token', password: 'newpassword123' });
+
+      expect(response.status).toBe(400);
+      expect(response.body.message).toBe('Invalid or expired reset token');
+    });
+  });
+
+  describe('Protected Routes', () => {
+    const validToken = jwt.sign(
+      { user_id: 1, email: 'test@example.com', user_type: 'customer' },
+      'fallback_secret_key',
+      { expiresIn: '7d' }
+    );
+
+    describe('GET /profile', () => {
+      it('should return user profile with valid token', async () => {
+        mockPool.execute.mockResolvedValue([[{
+          user_id: 1,
+          email: 'test@example.com',
+          first_name: 'John',
+          last_name: 'Doe',
+          phone: null,
+          user_type: 'customer',
+          is_active: true,
+          email_verified: true,
+          social_provider: null,
+          preferred_language: 'en',
+          created_at: new Date()
+        }], []]);
+
+        const response = await request(app)
+          .get('/profile')
+          .set('Authorization', `Bearer ${validToken}`);
+
         expect(response.status).toBe(200);
-      }
+        expect(response.body.user).toBeDefined();
+        expect(response.body.user.email).toBe('test@example.com');
+      });
+
+      it('should return 401 without token', async () => {
+        const response = await request(app)
+          .get('/profile');
+
+        expect(response.status).toBe(401);
+        expect(response.body.message).toBe('Access token required');
+      });
+
+      it('should return 403 with invalid token', async () => {
+        const response = await request(app)
+          .get('/profile')
+          .set('Authorization', 'Bearer invalid-token');
+
+        expect(response.status).toBe(403);
+        expect(response.body.message).toBe('Invalid or expired token');
+      });
     });
   });
 });

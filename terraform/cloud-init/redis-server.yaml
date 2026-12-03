@@ -1,0 +1,53 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+
+packages:
+  - redis-server
+  - ufw
+  - prometheus-redis-exporter
+
+write_files:
+  - path: /etc/redis/redis.conf
+    content: |
+      bind 0.0.0.0
+      port 6379
+      requirepass ${redis_password}
+      maxmemory 4gb
+      maxmemory-policy allkeys-lru
+      save 900 1
+      save 300 10
+      save 60 10000
+      appendonly yes
+      appendfilename "appendonly.aof"
+      dir /var/lib/redis
+      logfile /var/log/redis/redis-server.log
+      loglevel notice
+      databases 16
+      slowlog-log-slower-than 10000
+      slowlog-max-len 128
+      latency-monitor-threshold 100
+    permissions: '0644'
+
+  - path: /etc/systemd/system/redis-server.service.d/override.conf
+    content: |
+      [Service]
+      LimitNOFILE=65535
+      LimitNPROC=65535
+    permissions: '0644'
+
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable redis-server
+  - systemctl restart redis-server
+
+  # Configure UFW for Redis
+  - ufw allow from 10.0.0.0/16 to any port 6379
+  - ufw allow 22/tcp
+  - ufw --force enable
+
+  # Setup Redis exporter for Prometheus
+  - systemctl enable prometheus-redis-exporter
+  - systemctl start prometheus-redis-exporter
+
+final_message: "Redis server setup complete."

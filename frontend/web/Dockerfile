@@ -1,30 +1,35 @@
 # Dockerfile for EasyShop Frontend
-# For deployment to Hostinger
+# Multi-stage build for production
 
-FROM node:18-alpine as build
+# Build stage
+FROM node:20-alpine AS build
 
-# Set working directory
 WORKDIR /app
 
 # Copy package files
 COPY package*.json ./
 
 # Install dependencies
-RUN npm install
+RUN npm ci
 
 # Copy source code
 COPY . .
 
-# Build the application
+# Build arguments
 ARG REACT_APP_API_BASE_URL
 ARG REACT_APP_FRONTEND_URL
 ENV REACT_APP_API_BASE_URL=$REACT_APP_API_BASE_URL
 ENV REACT_APP_FRONTEND_URL=$REACT_APP_FRONTEND_URL
 
+# Build the application
 RUN npm run build
 
 # Production stage
-FROM nginx:alpine as production
+FROM nginx:alpine AS production
+
+# Create non-root user
+RUN addgroup -g 1001 -S nginxuser && \
+    adduser -S nginxuser -u 1001 -G nginxuser
 
 # Copy build files from the previous stage
 COPY --from=build /app/build /usr/share/nginx/html
@@ -32,8 +37,21 @@ COPY --from=build /app/build /usr/share/nginx/html
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/nginx.conf
 
+# Create nginx directories and set permissions
+RUN mkdir -p /var/cache/nginx /var/run /var/log/nginx && \
+    chown -R nginxuser:nginxuser /var/cache/nginx /var/run /var/log/nginx /usr/share/nginx/html
+
+# Copy nginx.conf with proper ownership
+COPY --chown=nginxuser:nginxuser nginx.conf /etc/nginx/nginx.conf
+
+USER nginxuser
+
 # Expose port
-EXPOSE 80
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
 
 # Start nginx
 CMD ["nginx", "-g", "daemon off;"]

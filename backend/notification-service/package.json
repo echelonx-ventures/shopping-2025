@@ -28,7 +28,13 @@
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.6.0",
     "nodemailer": "^6.9.4",
-    "twilio": "^4.19.0"
+    "twilio": "^4.19.0",
+    "@vonage/server-sdk": "^3.10.0",
+    "plivo": "^4.13.0",
+    "@sendgrid/mail": "^8.1.0",
+    "@aws-sdk/client-ses": "^3.450.0",
+    "mailgun.js": "^10.2.1",
+    "form-data": "^4.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.1",

@@ -46,3 +46,14 @@ coverage/
 npm-debug.log*
 yarn-error.log*
 *.tsbuildinfo
+
+# Terraform (state and real var files hold secrets)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Python
+__pycache__/
+*.pyc

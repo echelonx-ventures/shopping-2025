@@ -1,0 +1,491 @@
+version: '3.8'
+
+# Staging Docker Compose for EasyShop E-Commerce Platform
+# Similar to production but with staging-specific configurations
+# Deploy to separate OCI instance or same instance with different ports
+
+services:
+  # ============================================================
+  # API Gateway (Entry point for all API requests)
+  # ============================================================
+  api-gateway:
+    image: ghcr.io/echelonx-ventures/shopping-2025/api-gateway:staging
+    container_name: easyshop_staging_api_gateway
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3000
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - JWT_SECRET=${JWT_SECRET}
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - RATE_LIMIT_WINDOW_MS=900000
+      - RATE_LIMIT_MAX_REQUESTS=1000
+    ports:
+      - "3000:3000"
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # User Service
+  # ============================================================
+  user-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/user-service:staging
+    container_name: easyshop_staging_user_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3001
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - FACEBOOK_APP_ID=${FACEBOOK_APP_ID}
+      - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Product Service
+  # ============================================================
+  product-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/product-service:staging
+    container_name: easyshop_staging_product_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3002
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Order Service
+  # ============================================================
+  order-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/order-service:staging
+    container_name: easyshop_staging_order_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3003
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Payment Service
+  # ============================================================
+  payment-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/payment-service:staging
+    container_name: easyshop_staging_payment_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3004
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+      - PAYPAL_CLIENT_ID=${PAYPAL_CLIENT_ID}
+      - PAYPAL_SECRET=${PAYPAL_SECRET}
+      - PAYPAL_WEBHOOK_ID=${PAYPAL_WEBHOOK_ID}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Notification Service
+  # ============================================================
+  notification-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/notification-service:staging
+    container_name: easyshop_staging_notification_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3005
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - EMAIL_HOST=${EMAIL_HOST}
+      - EMAIL_PORT=${EMAIL_PORT}
+      - EMAIL_USER=${EMAIL_USER}
+      - EMAIL_PASS=${EMAIL_PASS}
+      - EMAIL_FROM=${EMAIL_FROM}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - FCM_SERVER_KEY=${FCM_SERVER_KEY}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Reviews Service
+  # ============================================================
+  reviews-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/reviews-service:staging
+    container_name: easyshop_staging_reviews_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3007
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3007/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Admin Config Service
+  # ============================================================
+  admin-config-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/admin-config-service:staging
+    container_name: easyshop_staging_admin_config_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3006
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Currency Service
+  # ============================================================
+  currency-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/currency-service:staging
+    container_name: easyshop_staging_currency_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3008
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - EXCHANGE_RATE_API_KEY=${EXCHANGE_RATE_API_KEY}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3008/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Language Service
+  # ============================================================
+  language-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/language-service:staging
+    container_name: easyshop_staging_language_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3009
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3009/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Loyalty Service
+  # ============================================================
+  loyalty-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/loyalty-service:staging
+    container_name: easyshop_staging_loyalty_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3010
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3010/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Admin/Seller Service
+  # ============================================================
+  admin-seller-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/admin-seller-service:staging
+    container_name: easyshop_staging_admin_seller_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3011
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3011/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # AI/ML Service
+  # ============================================================
+  ai-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/ai-service:staging
+    container_name: easyshop_staging_ai_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=8000
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ============================================================
+  # Search Service
+  # ============================================================
+  search-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/search-service:staging
+    container_name: easyshop_staging_search_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3012
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - ELASTICSEARCH_NODE=${ELASTICSEARCH_NODE}
+      - MEILISEARCH_HOST=${MEILISEARCH_HOST}
+      - MEILISEARCH_API_KEY=${MEILISEARCH_API_KEY}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3012/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Shipping Service
+  # ============================================================
+  shipping-service:
+    image: ghcr.io/echelonx-ventures/shopping-2025/shipping-service:staging
+    container_name: easyshop_staging_shipping_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+      - PORT=3008
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}_staging
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api-staging.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://staging.easyshop.echelonxventures.org
+      - FEDEX_API_KEY=${FEDEX_API_KEY}
+      - FEDEX_API_SECRET=${FEDEX_API_SECRET}
+      - FEDEX_ACCOUNT_NUMBER=${FEDEX_ACCOUNT_NUMBER}
+      - FEDEX_SANDBOX=true
+      - UPS_CLIENT_ID=${UPS_CLIENT_ID}
+      - UPS_CLIENT_SECRET=${UPS_CLIENT_SECRET}
+      - UPS_ACCOUNT_NUMBER=${UPS_ACCOUNT_NUMBER}
+      - UPS_SANDBOX=true
+      - DHL_API_KEY=${DHL_API_KEY}
+      - DHL_API_SECRET=${DHL_API_SECRET}
+      - DHL_ACCOUNT_NUMBER=${DHL_ACCOUNT_NUMBER}
+      - DHL_SANDBOX=true
+      - LOCAL_DELIVERY_URL=${LOCAL_DELIVERY_URL}
+      - LOCAL_SERVICE_AREA=${LOCAL_SERVICE_AREA}
+      - LOCAL_RATE_PER_KM=${LOCAL_RATE_PER_KM}
+      - LOCAL_BASE_FEE=${LOCAL_BASE_FEE}
+      - LOCAL_MAX_WEIGHT=${LOCAL_MAX_WEIGHT}
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3008/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Frontend (served via nginx)
+  # ============================================================
+  frontend:
+    image: ghcr.io/echelonx-ventures/shopping-2025/frontend:staging
+    container_name: easyshop_staging_frontend
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=staging
+    ports:
+      - "80:8080"
+    networks:
+      - easyshop-staging-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  easyshop-staging-network:
+    driver: bridge
+    name: easyshop-staging-network
+
+# Note: Staging uses separate database (${DB_NAME}_staging) and Redis
+# Configure via environment variables

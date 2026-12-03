@@ -1,0 +1,528 @@
+version: '3.8'
+
+# Production Docker Compose for EasyShop E-Commerce Platform
+# Deploy to Oracle Cloud Infrastructure (OCI) Always Free Tier
+#
+# Prerequisites:
+# 1. OCI MySQL Database (Always Free) - set DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
+# 2. OCI Object Storage for Redis (or use OCI Redis service)
+# 3. Domain DNS pointing to OCI instance public IP
+# 4. SSL certificates via Certbot
+#
+# Usage:
+#   docker-compose -f docker-compose.prod.yml up -d
+#   docker-compose -f docker-compose.prod.yml logs -f
+#   docker-compose -f docker-compose.prod.yml down
+
+services:
+  # ============================================================
+  # API Gateway (Entry point for all API requests)
+  # ============================================================
+  api-gateway:
+    build:
+      context: ./backend/api-gateway
+      dockerfile: Dockerfile
+    container_name: easyshop_api_gateway
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - JWT_SECRET=${JWT_SECRET}
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - RATE_LIMIT_WINDOW_MS=900000
+      - RATE_LIMIT_MAX_REQUESTS=100
+    ports:
+      - "3000:3000"
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # User Service (Authentication, profiles, OAuth)
+  # ============================================================
+  user-service:
+    build:
+      context: ./backend/user-service
+      dockerfile: Dockerfile
+    container_name: easyshop_user_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - FACEBOOK_APP_ID=${FACEBOOK_APP_ID}
+      - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Product Service (Catalog, inventory, categories)
+  # ============================================================
+  product-service:
+    build:
+      context: ./backend/product-service
+      dockerfile: Dockerfile
+    container_name: easyshop_product_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3002
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Order Service (Orders, cart, fulfillment)
+  # ============================================================
+  order-service:
+    build:
+      context: ./backend/order-service
+      dockerfile: Dockerfile
+    container_name: easyshop_order_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3003
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Payment Service (Stripe, PayPal, webhooks)
+  # ============================================================
+  payment-service:
+    build:
+      context: ./backend/payment-service
+      dockerfile: Dockerfile
+    container_name: easyshop_payment_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3004
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+      - PAYPAL_CLIENT_ID=${PAYPAL_CLIENT_ID}
+      - PAYPAL_SECRET=${PAYPAL_SECRET}
+      - PAYPAL_WEBHOOK_ID=${PAYPAL_WEBHOOK_ID}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Notification Service (Email, SMS, push)
+  # ============================================================
+  notification-service:
+    build:
+      context: ./backend/notification-service
+      dockerfile: Dockerfile
+    container_name: easyshop_notification_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3005
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - EMAIL_HOST=${EMAIL_HOST}
+      - EMAIL_PORT=${EMAIL_PORT}
+      - EMAIL_USER=${EMAIL_USER}
+      - EMAIL_PASS=${EMAIL_PASS}
+      - EMAIL_FROM=${EMAIL_FROM}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - FCM_SERVER_KEY=${FCM_SERVER_KEY}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3005/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Reviews Service (Product reviews, ratings)
+  # ============================================================
+  reviews-service:
+    build:
+      context: ./backend/reviews-service
+      dockerfile: Dockerfile
+    container_name: easyshop_reviews_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3007
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3007/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Admin Config Service (Platform configuration, providers)
+  # ============================================================
+  admin-config-service:
+    build:
+      context: ./backend/admin-config-service
+      dockerfile: Dockerfile
+    container_name: easyshop_admin_config_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3006
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Currency Service (Exchange rates, localization)
+  # ============================================================
+  currency-service:
+    build:
+      context: ./backend/currency-service
+      dockerfile: Dockerfile
+    container_name: easyshop_currency_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3008
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - EXCHANGE_RATE_API_KEY=${EXCHANGE_RATE_API_KEY}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3008/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Language Service (Translations, RTL support)
+  # ============================================================
+  language-service:
+    build:
+      context: ./backend/language-service
+      dockerfile: Dockerfile
+    container_name: easyshop_language_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3009
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3009/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Loyalty Service (Points, rewards, referrals)
+  # ============================================================
+  loyalty-service:
+    build:
+      context: ./backend/loyalty-service
+      dockerfile: Dockerfile
+    container_name: easyshop_loyalty_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3010
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3010/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Admin/Seller Service (Seller management, admin tools)
+  # ============================================================
+  admin-seller-service:
+    build:
+      context: ./backend/admin-seller-service
+      dockerfile: Dockerfile
+    container_name: easyshop_admin_seller_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3011
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3011/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # AI/ML Service (Chatbot, recommendations, pricing)
+  # ============================================================
+  ai-service:
+    build:
+      context: ./backend/ai-service
+      dockerfile: Dockerfile
+    container_name: easyshop_ai_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=8000
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ============================================================
+  # Search Service (Elasticsearch/Meilisearch)
+  # ============================================================
+  search-service:
+    build:
+      context: ./backend/search-service
+      dockerfile: Dockerfile
+    container_name: easyshop_search_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3012
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - ELASTICSEARCH_NODE=${ELASTICSEARCH_NODE}
+      - MEILISEARCH_HOST=${MEILISEARCH_HOST}
+      - MEILISEARCH_API_KEY=${MEILISEARCH_API_KEY}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3012/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================
+  # Shipping Service (FedEx, UPS, DHL, Local)
+  # ============================================================
+  shipping-service:
+    build:
+      context: ./backend/shipping-service
+      dockerfile: Dockerfile
+    container_name: easyshop_shipping_service
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3013
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - JWT_SECRET=${JWT_SECRET}
+      - API_BASE_URL=https://api.easyshop.echelonxventures.org
+      - FRONTEND_URL=https://easyshop.echelonxventures.org
+      - FEDEX_API_KEY=${FEDEX_API_KEY}
+      - FEDEX_API_SECRET=${FEDEX_API_SECRET}
+      - FEDEX_ACCOUNT_NUMBER=${FEDEX_ACCOUNT_NUMBER}
+      - FEDEX_SANDBOX=${FEDEX_SANDBOX:-false}
+      - UPS_CLIENT_ID=${UPS_CLIENT_ID}
+      - UPS_CLIENT_SECRET=${UPS_CLIENT_SECRET}
+      - UPS_ACCOUNT_NUMBER=${UPS_ACCOUNT_NUMBER}
+      - UPS_SANDBOX=${UPS_SANDBOX:-false}
+      - DHL_API_KEY=${DHL_API_KEY}
+      - DHL_API_SECRET=${DHL_API_SECRET}
+      - DHL_ACCOUNT_NUMBER=${DHL_ACCOUNT_NUMBER}
+      - DHL_SANDBOX=${DHL_SANDBOX:-false}
+      - LOCAL_DELIVERY_URL=${LOCAL_DELIVERY_URL}
+      - LOCAL_SERVICE_AREA=${LOCAL_SERVICE_AREA}
+      - LOCAL_RATE_PER_KM=${LOCAL_RATE_PER_KM}
+      - LOCAL_BASE_FEE=${LOCAL_BASE_FEE}
+      - LOCAL_MAX_WEIGHT=${LOCAL_MAX_WEIGHT}
+    networks:
+      - easyshop-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3013/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  easyshop-network:
+    driver: bridge
+    name: easyshop-network
+
+# Note: MySQL and Redis are external services in production
+# Configure via environment variables:
+#   DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
+#   REDIS_HOST, REDIS_PORT
+#
+# For OCI Always Free:
+#   - Create MySQL Database System (Always Free eligible)
+#   - Create Redis instance or use OCI Cache
+#   - Update security lists to allow traffic from OCI instance
+
+# Note: MySQL and Redis are external services in production
+# Configure via environment variables:
+#   DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
+#   REDIS_HOST, REDIS_PORT
+#
+# For OCI Always Free:
+#   - Create MySQL Database System (Always Free eligible)
+#   - Create Redis instance or use OCI Cache
+#   - Update security lists to allow traffic from OCI instance

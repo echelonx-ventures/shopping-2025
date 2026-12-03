@@ -1,0 +1,42 @@
+{
+  "name": "@easyshop/storage",
+  "version": "1.0.0",
+  "description": "Unified storage interface for EasyShop Platform - supports S3, R2, Cloudinary, and Local storage",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch"
+  },
+  "keywords": [
+    "storage",
+    "s3",
+    "r2",
+    "cloudinary",
+    "local",
+    "filesystem",
+    "easyshop",
+    "ecommerce"
+  ],
+  "author": "AI-Powered E-Commerce Development Team",
+  "license": "MIT",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.450.0",
+    "@aws-sdk/s3-request-presigner": "^3.450.0",
+    "@aws-sdk/credential-provider-env": "^3.450.0",
+    "cloudinary": "^1.41.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^6.3.3"
+  },
+  "peerDependencies": {
+    "aws-sdk": "^2.1490.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

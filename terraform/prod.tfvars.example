@@ -1,0 +1,22 @@
+# Terraform Variables for EasyShop Production
+# Copy to prod.tfvars and fill in values
+# DO NOT COMMIT THIS FILE WITH REAL VALUES
+
+# OCI Configuration
+region              = "us-ashburn-1"
+compartment_ocid    = "ocid1.compartment.oc1..xxxxxx"
+
+# SSH Public Key (paste your public key)
+ssh_public_key      = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ..."
+
+# Database Password (generate strong password)
+db_password         = "CHANGE_ME_STRONG_DB_PASSWORD"
+
+# Redis Password
+redis_password      = "CHANGE_ME_STRONG_REDIS_PASSWORD"
+
+# Grafana Admin Password
+grafana_password    = "CHANGE_ME_STRONG_GRAFANA_PASSWORD"
+
+# Availability Domain (optional, will use first AD if not specified)
+availability_domain = ""

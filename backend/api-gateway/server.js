@@ -369,8 +369,13 @@ app.use((error, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`API Gateway is running on port ${PORT}`);
-  console.log(`Domain: https://api.easyshop.echelonxventure.org`);
-  console.log(`Available services: ${Object.keys(SERVICES).join(', ')}`);
-});
+// Only start server if not in test mode
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`API Gateway is running on port ${PORT}`);
+    console.log(`Domain: https://api.easyshop.echelonxventure.org`);
+    console.log(`Available services: ${Object.keys(SERVICES).join(', ')}`);
+  });
+}
+
+module.exports = app;

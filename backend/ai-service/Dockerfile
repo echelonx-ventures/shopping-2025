@@ -1,13 +1,50 @@
-FROM python:3.9-slim
+# AI Service Dockerfile
+# Multi-stage build for production
+
+# Build stage
+FROM python:3.11-slim AS builder
 
 WORKDIR /app
 
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir -r requirements.txt
+# Install Python dependencies to /install
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-COPY . .
+# Production stage
+FROM python:3.11-slim AS production
 
+# Create non-root user
+RUN addgroup --gid 1001 --system appgroup && \
+    adduser --uid 1001 --system --ingroup appgroup appuser
+
+WORKDIR /app
+
+# Copy installed dependencies from builder
+COPY --from=builder /install /usr/local
+
+# Copy application code
+COPY app.py .
+COPY providers.py .
+COPY requirements.txt .
+
+# Change ownership to appuser
+RUN chown -R appuser:appgroup /app
+
+USER appuser
+
+# Expose port
 EXPOSE 8000
 
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8000/health || exit 1
+
+# Start application
 CMD ["python", "app.py"]

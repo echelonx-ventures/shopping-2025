@@ -1,0 +1,37 @@
+{
+  "name": "@easyshop/cache",
+  "version": "1.0.0",
+  "description": "Unified cache interface with Redis, Valkey, and Memory providers for EasyShop Platform",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "cache",
+    "redis",
+    "valkey",
+    "memory",
+    "microservices",
+    "easyshop"
+  ],
+  "author": "EasyShop Development Team",
+  "license": "MIT",
+  "dependencies": {
+    "ioredis": "^5.3.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "eslint": "^8.50.0",
+    "typescript": "^5.2.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

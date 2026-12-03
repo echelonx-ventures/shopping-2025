@@ -1,18 +1,53 @@
-# Product Service for AI-Powered E-Commerce Platform
-# Built with Node.js, Express.js, and MySQL
+// Product Service for AI-Powered E-Commerce Platform
+// Built with Node.js, Express.js, and MySQL
+// Uses ProviderRegistry for database connection management
 
 const express = require('express');
-const mysql = require('mysql2/promise');
 const rateLimit = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const helmet = require('helmet');
+const cors = require('cors');
 require('dotenv').config();
+
+// Import shared provider infrastructure
+const {
+  initializeServiceProviders,
+  getRequiredProvider,
+  shutdownServiceProviders,
+  healthCheckAll,
+  ProviderRegistry
+} = require('../shared');
 
 const app = express();
 const PORT = process.env.PORT || 3002;
+const SERVICE_NAME = 'product-service';
 
 // Middleware
 app.use(helmet());
+
+// Enable CORS for specified origins
+const corsOptions = {
+  origin: function (origin, callback) {
+    const allowedOrigins = [
+      'https://easyshop.echelonxventure.org',
+      'https://www.easyshop.echelonxventure.org',
+      'https://api.easyshop.echelonxventure.org',
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'capacitor://localhost',
+      'ionic://localhost'
+    ];
+
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+};
+app.use(cors(corsOptions));
+
 app.use(express.json({ limit: '10kb' }));
 
 // Rate limiting
@@ -22,16 +57,8 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
-// Database connection
-const db = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'ecommerce_platform',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0
-});
+// Database provider (will be initialized on startup)
+let db = null;
 
 // JWT middleware
 const authenticateToken = (req, res, next) => {
@@ -71,7 +98,102 @@ const generateSlug = (name) => {
     .trim('-'); // Remove leading/trailing hyphens
 };
 
-// Routes
+// ============================================
+// SERVICE INITIALIZATION
+// ============================================
+
+/**
+ * Initialize service providers (database, cache, etc.)
+ */
+async function initializeService() {
+  console.log(`[${SERVICE_NAME}] Starting service initialization...`);
+
+  try {
+    // Initialize providers through shared infrastructure
+    const providers = await initializeServiceProviders({
+      serviceName: SERVICE_NAME,
+      requiredProviders: ['mysql'],
+      customConfigs: {
+        mysql: {
+          host: process.env.DB_HOST || 'localhost',
+          port: parseInt(process.env.DB_PORT) || 3306,
+          user: process.env.DB_USER || 'root',
+          password: process.env.DB_PASSWORD || '',
+          database: process.env.DB_NAME || 'ecommerce_platform',
+          connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT) || 10,
+          queueLimit: 0,
+          waitForConnections: true,
+          connectTimeout: 10000,
+          ssl: process.env.DB_SSL === 'true',
+          timezone: process.env.DB_TIMEZONE || 'UTC',
+          multipleStatements: false,
+          dateStrings: true,
+          supportBigNumbers: true,
+          bigNumberStrings: true,
+        }
+      }
+    });
+
+    // Get database provider
+    db = getRequiredProvider('mysql');
+
+    console.log(`[${SERVICE_NAME}] Service initialized successfully`);
+    return providers;
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Failed to initialize service:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Graceful shutdown
+ */
+async function shutdownService() {
+  console.log(`[${SERVICE_NAME}] Shutting down...`);
+  try {
+    await shutdownServiceProviders();
+    console.log(`[${SERVICE_NAME}] Shutdown complete`);
+  } catch (error) {
+    console.error(`[${SERVICE_NAME}] Shutdown error:`, error);
+  }
+}
+
+// Handle graceful shutdown
+process.on('SIGTERM', async () => {
+  await shutdownService();
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  await shutdownService();
+  process.exit(0);
+});
+
+// ============================================
+// ROUTES
+// ============================================
+
+// Health check endpoint (must be before /:prod_id catch-all route)
+app.get('/health', async (req, res) => {
+  try {
+    const health = await healthCheckAll();
+    const dbHealth = health.mysql || { status: 'unknown' };
+
+    res.json({
+      status: dbHealth.status === 'healthy' ? 'OK' : 'Degraded',
+      service: 'Product Service',
+      timestamp: new Date().toISOString(),
+      providers: health
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: 'Unhealthy',
+      service: 'Product Service',
+      timestamp: new Date().toISOString(),
+      error: error.message
+    });
+  }
+});
 
 // Get all products (with optional filters)
 app.get('/', async (req, res) => {
@@ -116,14 +238,14 @@ app.get('/', async (req, res) => {
     // Add sorting
     const validSortFields = ['name', 'price', 'rating', 'created_at', 'updated_at'];
     const validOrder = ['ASC', 'DESC'];
-    
+
     if (!validSortFields.includes(sort_by)) {
       return res.status(400).json({ message: 'Invalid sort field' });
     }
     if (!validOrder.includes(order.toUpperCase())) {
       return res.status(400).json({ message: 'Invalid order value' });
     }
-    
+
     query += ` ORDER BY p.${sort_by} ${order}`;
 
     // Add pagination
@@ -131,13 +253,13 @@ app.get('/', async (req, res) => {
     query += ' LIMIT ? OFFSET ?';
     params.push(parseInt(limit), offset);
 
-    const [products] = await db.execute(query, params);
+    const products = await db.queryAll(query, params);
 
     // Get total count for pagination
     let countQuery = 'SELECT COUNT(*) as total FROM products p WHERE p.is_active = TRUE AND p.is_deleted = FALSE';
     const countParams = [...params.slice(0, params.length - 2)]; // Remove limit and offset params
-    const [countResult] = await db.execute(countQuery, countParams);
-    const total = countResult[0].total;
+    const countResult = await db.queryOne(countQuery, countParams);
+    const total = countResult.total;
 
     res.json({
       products,
@@ -154,37 +276,59 @@ app.get('/', async (req, res) => {
   }
 });
 
+// Health check endpoint (must be before /:prod_id to avoid route conflict)
+app.get('/health', async (req, res) => {
+  try {
+    const health = await healthCheckAll();
+    const dbHealth = health.mysql || { status: 'unknown' };
+
+    res.json({
+      status: dbHealth.status === 'healthy' ? 'OK' : 'Degraded',
+      service: 'Product Service',
+      timestamp: new Date().toISOString(),
+      providers: health
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: 'Unhealthy',
+      service: 'Product Service',
+      timestamp: new Date().toISOString(),
+      error: error.message
+    });
+  }
+});
+
 // Get product by ID
 app.get('/:prod_id', async (req, res) => {
   try {
-    const [products] = await db.execute(
-      `SELECT p.*, c.name as category_name, 
+    const product = await db.queryOne(
+      `SELECT p.*, c.name as category_name,
        (SELECT image_url FROM product_images WHERE prod_id = p.prod_id AND is_primary = TRUE LIMIT 1) as primary_image
-       FROM products p 
-       LEFT JOIN categories c ON p.category_id = c.cat_id 
+       FROM products p
+       LEFT JOIN categories c ON p.category_id = c.cat_id
        WHERE p.prod_id = ? AND p.is_active = TRUE AND p.is_deleted = FALSE`,
       [req.params.prod_id]
     );
 
-    if (products.length === 0) {
+    if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
 
     // Also get product images
-    const [images] = await db.execute(
+    const images = await db.queryAll(
       'SELECT image_url, alt_text, is_primary FROM product_images WHERE prod_id = ? ORDER BY sort_order',
       [req.params.prod_id]
     );
 
-    const product = { ...products[0], images };
+    const productWithImages = { ...product, images };
 
     // Increment view count
-    await db.execute(
+    await db.query(
       'INSERT INTO product_analytics (prod_id, date_recorded, views_count) VALUES (?, CURDATE(), 1) ON DUPLICATE KEY UPDATE views_count = views_count + 1',
       [req.params.prod_id]
     );
 
-    res.json(product);
+    res.json(productWithImages);
   } catch (error) {
     console.error('Get product by ID error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -225,22 +369,22 @@ app.post('/', authenticateToken, requireRole(['seller', 'admin']), async (req, r
 
     // Check if SKU is unique
     if (sku) {
-      const [existingProducts] = await db.execute('SELECT prod_id FROM products WHERE sku = ?', [sku]);
-      if (existingProducts.length > 0) {
+      const existingProducts = await db.queryOne('SELECT prod_id FROM products WHERE sku = ?', [sku]);
+      if (existingProducts) {
         return res.status(409).json({ message: 'SKU already exists' });
       }
     }
 
     // Insert product
-    const [result] = await db.execute(
+    const result = await db.query(
       `INSERT INTO products (
-        name, slug, description, short_description, price, sale_price, cost_price, 
-        sku, stock_quantity, min_stock_level, weight, dimensions, brand, model, 
+        name, slug, description, short_description, price, sale_price, cost_price,
+        sku, stock_quantity, min_stock_level, weight, dimensions, brand, model,
         color, size, material, category_id, seller_id, is_featured
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        name, slug, description, short_description, parseFloat(price), 
-        sale_price ? parseFloat(sale_price) : null, 
+        name, slug, description, short_description, parseFloat(price),
+        sale_price ? parseFloat(sale_price) : null,
         cost_price ? parseFloat(cost_price) : null,
         sku || null, parseInt(stock_quantity) || 0, parseInt(min_stock_level) || 0,
         weight ? parseFloat(weight) : null, dimensions || null, brand || null,
@@ -250,7 +394,7 @@ app.post('/', authenticateToken, requireRole(['seller', 'admin']), async (req, r
     );
 
     // Insert into inventory
-    await db.execute(
+    await db.query(
       'INSERT INTO product_inventory (prod_id, seller_id, stock_quantity, min_stock_level) VALUES (?, ?, ?, ?)',
       [result.insertId, req.user.user_id, parseInt(stock_quantity) || 0, parseInt(min_stock_level) || 0]
     );
@@ -269,18 +413,18 @@ app.post('/', authenticateToken, requireRole(['seller', 'admin']), async (req, r
 app.put('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async (req, res) => {
   try {
     const prod_id = req.params.prod_id;
-    
+
     // Check if product belongs to user or user is admin
-    const [products] = await db.execute(
+    const product = await db.queryOne(
       'SELECT seller_id FROM products WHERE prod_id = ?',
       [prod_id]
     );
-    
-    if (products.length === 0) {
+
+    if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
-    
-    if (req.user.user_type !== 'admin' && products[0].seller_id !== req.user.user_id) {
+
+    if (req.user.user_type !== 'admin' && product.seller_id !== req.user.user_id) {
       return res.status(403).json({ message: 'Access denied. You can only update your own products.' });
     }
 
@@ -313,8 +457,8 @@ app.put('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async 
     }
 
     // Update product
-    const [result] = await db.execute(
-      `UPDATE products SET 
+    const result = await db.query(
+      `UPDATE products SET
         name = COALESCE(?, name),
         slug = COALESCE(?, slug),
         description = COALESCE(?, description),
@@ -354,10 +498,10 @@ app.put('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async 
     }
 
     // Update inventory
-    await db.execute(
+    await db.query(
       'UPDATE product_inventory SET stock_quantity = COALESCE(?, stock_quantity), min_stock_level = COALESCE(?, min_stock_level) WHERE prod_id = ?',
-      [stock_quantity !== undefined ? parseInt(stock_quantity) : null, 
-       min_stock_level !== undefined ? parseInt(min_stock_level) : null, 
+      [stock_quantity !== undefined ? parseInt(stock_quantity) : null,
+       min_stock_level !== undefined ? parseInt(min_stock_level) : null,
        prod_id]
     );
 
@@ -372,23 +516,23 @@ app.put('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async 
 app.delete('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async (req, res) => {
   try {
     const prod_id = req.params.prod_id;
-    
+
     // Check if product belongs to user or user is admin
-    const [products] = await db.execute(
+    const product = await db.queryOne(
       'SELECT seller_id FROM products WHERE prod_id = ?',
       [prod_id]
     );
-    
-    if (products.length === 0) {
+
+    if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
-    
-    if (req.user.user_type !== 'admin' && products[0].seller_id !== req.user.user_id) {
+
+    if (req.user.user_type !== 'admin' && product.seller_id !== req.user.user_id) {
       return res.status(403).json({ message: 'Access denied. You can only delete your own products.' });
     }
 
     // Mark as deleted instead of physically deleting
-    const [result] = await db.execute(
+    const result = await db.query(
       'UPDATE products SET is_deleted = TRUE WHERE prod_id = ?',
       [prod_id]
     );
@@ -410,15 +554,15 @@ app.get('/seller/:seller_id', async (req, res) => {
     const seller_id = req.params.seller_id;
     const isOwnProducts = req.user && req.user.user_id == seller_id;
     const isAdmin = req.user && req.user.user_type === 'admin';
-    
+
     // Only allow accessing own products or if admin
     if (!isOwnProducts && !isAdmin) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const [products] = await db.execute(
-      `SELECT p.*, c.name as category_name FROM products p 
-       LEFT JOIN categories c ON p.category_id = c.cat_id 
+    const products = await db.queryAll(
+      `SELECT p.*, c.name as category_name FROM products p
+       LEFT JOIN categories c ON p.category_id = c.cat_id
        WHERE p.seller_id = ? AND p.is_deleted = FALSE
        ORDER BY p.created_at DESC`,
       [seller_id]
@@ -434,11 +578,11 @@ app.get('/seller/:seller_id', async (req, res) => {
 // Get featured products
 app.get('/featured', async (req, res) => {
   try {
-    const [products] = await db.execute(
+    const products = await db.queryAll(
       `SELECT p.*, c.name as category_name,
        (SELECT image_url FROM product_images WHERE prod_id = p.prod_id AND is_primary = TRUE LIMIT 1) as primary_image
-       FROM products p 
-       LEFT JOIN categories c ON p.category_id = c.cat_id 
+       FROM products p
+       LEFT JOIN categories c ON p.category_id = c.cat_id
        WHERE p.is_active = TRUE AND p.is_deleted = FALSE AND p.is_featured = TRUE
        ORDER BY p.created_at DESC LIMIT 10`
     );
@@ -454,9 +598,9 @@ app.get('/featured', async (req, res) => {
 app.get('/category/:cat_id', async (req, res) => {
   try {
     const cat_id = req.params.cat_id;
-    const [products] = await db.execute(
-      `SELECT p.*, c.name as category_name FROM products p 
-       LEFT JOIN categories c ON p.category_id = c.cat_id 
+    const products = await db.queryAll(
+      `SELECT p.*, c.name as category_name FROM products p
+       LEFT JOIN categories c ON p.category_id = c.cat_id
        WHERE p.category_id = ? AND p.is_active = TRUE AND p.is_deleted = FALSE
        ORDER BY p.created_at DESC`,
       [cat_id]
@@ -467,11 +611,6 @@ app.get('/category/:cat_id', async (req, res) => {
     console.error('Get products by category error:', error);
     res.status(500).json({ message: 'Internal server error' });
   }
-});
-
-// Health check endpoint
-app.get('/health', (req, res) => {
-  res.json({ status: 'OK', service: 'Product Service', timestamp: new Date().toISOString() });
 });
 
 // Error handling middleware
@@ -485,6 +624,25 @@ app.use('*', (req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Product Service is running on port ${PORT}`);
-});
+// Export app for testing
+module.exports = app;
+
+// Allow test injection of mock database
+app.__setDb = (mockDb) => {
+  db = mockDb;
+};
+
+// Only start server if not in test mode
+if (process.env.NODE_ENV !== 'test') {
+  // Initialize service and start server
+  initializeService()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Product Service is running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error(`[${SERVICE_NAME}] Failed to start:`, error);
+      process.exit(1);
+    });
+}
