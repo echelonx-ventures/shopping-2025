@@ -402,6 +402,12 @@ jobs:
             grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
           fi
 
+          # Tune the host MySQL for 1 GB RAM (defaults use ~400 MB; it was OOM-killed)
+          if [ -f docker-compose.db.yml ] && ! grep -q 'performance-schema=OFF' docker-compose.db.yml; then
+            sed -i 's/--max-connections=500/--max-connections=150 --performance-schema=OFF --innodb-buffer-pool-size=64M --key-buffer-size=8M --table-open-cache=400/' docker-compose.db.yml
+            $DC -f docker-compose.db.yml up -d
+          fi
+
           # Write the compose .env from GitHub secrets (readable only by this user)
           umask 077
           : > .env

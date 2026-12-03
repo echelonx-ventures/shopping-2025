@@ -75,7 +75,8 @@ write_files:
             - "3306:3306"
           volumes:
             - mysql_data:/var/lib/mysql
-          command: --default-authentication-plugin=mysql_native_password --max-connections=500
+          # Tuned for the 1 GB E2.1.Micro: defaults use ~400 MB and got OOM-killed
+          command: --default-authentication-plugin=mysql_native_password --max-connections=150 --performance-schema=OFF --innodb-buffer-pool-size=64M --key-buffer-size=8M --table-open-cache=400
           healthcheck:
             test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
             interval: 10s
@@ -105,6 +106,12 @@ write_files:
     permissions: '0644'
 
 runcmd:
+  # 1 GB RAM: add 4 GB swap before anything else starts (MySQL was OOM-killed without it)
+  - |
+    if [ -z "$(swapon --show --noheadings)" ]; then
+      fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+      grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    fi
   - systemctl enable docker
   - systemctl start docker
   - usermod -aG docker ubuntu
