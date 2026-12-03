@@ -89,7 +89,7 @@ jobs:
     - name: Install AI service test dependencies
       run: |
         grep -v -i '^tensorflow' backend/ai-service/requirements.txt > /tmp/ai-requirements.txt
-        pip install -r /tmp/ai-requirements.txt pytest 'httpx<0.28'  # fastapi 0.104 TestClient needs httpx<0.28
+        pip install -r /tmp/ai-requirements.txt pytest
 
     - name: Run AI service tests
       run: |
