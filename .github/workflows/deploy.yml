@@ -338,6 +338,7 @@ jobs:
         NGINX_SITE_B64: ${{ env.NGINX_SITE_B64 }}
         DB_MIGRATIONS_B64: ${{ env.DB_MIGRATIONS_B64 }}
         LETSENCRYPT_EMAIL: ${{ secrets.LETSENCRYPT_EMAIL }}
+        ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         GHCR_USER: ${{ github.actor }}
         GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         IMAGE_PREFIX: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -392,7 +393,7 @@ jobs:
         username: ${{ secrets.PROD_USER }}
         key: ${{ secrets.PROD_SSH_KEY }}
         command_timeout: 45m  # 1/8-OCPU micro: pulling and starting 16 images is slow
-        envs: COMPOSE_B64,NGINX_SITE_B64,DB_MIGRATIONS_B64,LETSENCRYPT_EMAIL,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
+        envs: COMPOSE_B64,NGINX_SITE_B64,DB_MIGRATIONS_B64,LETSENCRYPT_EMAIL,ADMIN_EMAILS,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
         script: |
           set -e
           mkdir -p "$HOME/easyshop"
@@ -455,6 +456,23 @@ jobs:
             -e DB_HOST=easyshop_mysql -e DB_PORT=3306 -e DB_NAME -e DB_USER -e DB_PASSWORD \
             -e NODE_PATH=/app/api-gateway/node_modules \
             --entrypoint node "$IMAGE_PREFIX/api-gateway:$IMAGE_TAG" /migrate/run-migrations.js
+
+          # Admin accounts: promote the registered accounts listed in the ADMIN_EMAILS
+          # secret (comma-separated). Addresses must look like emails, so nothing else
+          # reaches the SQL. An address with no account yet is promoted on a later deploy.
+          if [ -n "$ADMIN_EMAILS" ]; then
+            ADMIN_LIST=""
+            for e in $(printf '%s' "$ADMIN_EMAILS" | tr ',;' '  '); do
+              if printf '%s' "$e" | grep -Eq '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'; then
+                ADMIN_LIST="$ADMIN_LIST${ADMIN_LIST:+,}'$e'"
+              else
+                echo "admin: skipping an entry in ADMIN_EMAILS that is not an email address"
+              fi
+            done
+            if [ -n "$ADMIN_LIST" ]; then
+              docker exec easyshop_mysql sh -c "mysql -N -u\"\$MYSQL_USER\" -p\"\$MYSQL_PASSWORD\" \"\$MYSQL_DATABASE\" -e \"UPDATE users SET user_type = 'admin' WHERE email IN ($ADMIN_LIST); SELECT CONCAT('admin: ', COUNT(*), ' admin account(s)') FROM users WHERE user_type = 'admin';\"" 2>/dev/null
+            fi
+          fi
 
           # Create containers and easyshop-network first, attach the DB containers so
           # services can reach them by name, then start everything.

@@ -74,7 +74,7 @@ const Home = () => {
                   <CardMedia
                     component="img"
                     height={200}
-                    image={rec.primary_image || rec.image || '/placeholder-product.jpg'}
+                    image={rec.primary_image || rec.image || '/placeholder-product.svg'}
                     alt={rec.name}
                     sx={{ objectFit: 'contain' }}
                   />
@@ -120,7 +120,7 @@ const Home = () => {
                   <CardMedia
                     component="img"
                     height="200"
-                    image={product.primary_image || '/placeholder-product.jpg'}
+                    image={product.primary_image || '/placeholder-product.svg'}
                     alt={product.name}
                   />
                   <CardContent>

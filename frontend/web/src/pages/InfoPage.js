@@ -4,33 +4,39 @@ import {
   Container, Typography, Box, Paper, Button, Alert,
   Accordion, AccordionSummary, AccordionDetails, List, ListItem, ListItemIcon, ListItemText,
 } from '@mui/material';
-import { ExpandMore, Email, Phone, LocationOn, AccessTime } from '@mui/icons-material';
+import { ExpandMore, Email, Phone, LocationOn } from '@mui/icons-material';
+import useStoreSettings from '../hooks/useStoreSettings';
 
-// Same details the footer shows. Replace both with the real support contacts.
-export const CONTACT_DETAILS = [
-  { icon: Email, label: 'Email', text: 'support@echelonxventures.org' },
-  { icon: Phone, label: 'Phone', text: '+1 (555) 123-4567' },
-  { icon: LocationOn, label: 'Address', text: '123 Commerce St, Digital City, DC 10001' },
-  { icon: AccessTime, label: 'Hours', text: 'Mon–Fri: 9 AM – 6 PM' },
-];
+// Contact details come from Admin > Store settings (same as the footer)
+const contactDetails = (site) => [
+  { icon: Email, label: 'Email', text: site.contact_email },
+  { icon: Phone, label: 'Phone', text: site.contact_phone },
+  { icon: LocationOn, label: 'Address', text: site.address },
+].filter((d) => d.text);
 
-// Answers describe what the shop actually does today (see pages/Checkout.js).
-const FAQ = [
+// Answers describe what checkout actually does, using the store settings
+const money = (n) => `$${Number(n).toFixed(2).replace(/[.]00$/, '')}`;
+const faq = ({ tax, shipping, payment }) => [
   {
     q: 'How do I create an account?',
     a: 'Choose "Sign Up" at the top of any page, enter your name, email and a password, then log in with the same email and password.',
   },
   {
     q: 'How much is shipping?',
-    a: 'Shipping is free on orders over $100. Smaller orders have a flat $9.99 shipping charge, shown at checkout before you pay.',
+    a: [
+      shipping.enable_free_shipping ? `Shipping is free on orders of ${money(shipping.free_shipping_min_amount)} or more.` : '',
+      shipping.enable_flat_rate ? `Other orders have a flat ${money(shipping.flat_rate_cost)} shipping charge, shown at checkout before you pay.` : '',
+    ].filter(Boolean).join(' ') || 'Shipping charges are shown at checkout before you pay.',
   },
   {
     q: 'Is tax included in prices?',
-    a: 'No. Sales tax (8%) is added at checkout and shown in the order summary before you place the order.',
+    a: tax.enable_tax
+      ? `No. Sales tax (${+(Number(tax.tax_rate) * 100).toFixed(2)}%) is added at checkout and shown in the order summary before you place the order.`
+      : 'No sales tax is added at checkout.',
   },
   {
     q: 'Which payment methods can I use?',
-    a: 'Credit or debit card, PayPal, and cash on delivery for orders under $500.',
+    a: `Credit or debit card and PayPal${payment.enable_cod ? `, and cash on delivery${Number(payment.cod_maximum_amount) ? ` for orders up to ${money(payment.cod_maximum_amount)}` : ''}` : ''}.`,
   },
   {
     q: 'How do I track my order?',
@@ -54,9 +60,7 @@ const PAGES = {
   shipping: {
     title: 'Shipping Policy',
     pending: true,
-    body: [
-      'Orders over $100 ship free; smaller orders have a flat $9.99 shipping charge, shown at checkout.',
-    ],
+    body: [], // filled from the store's shipping settings (same text as the FAQ)
   },
   returns: {
     title: 'Returns',
@@ -77,10 +81,10 @@ const PAGES = {
   },
 };
 
-function ContactList() {
+function ContactList({ site }) {
   return (
     <List>
-      {CONTACT_DETAILS.map(({ icon: Icon, label, text }) => (
+      {contactDetails(site).map(({ icon: Icon, label, text }) => (
         <ListItem key={label} disableGutters>
           <ListItemIcon sx={{ minWidth: 40 }}><Icon color="primary" /></ListItemIcon>
           <ListItemText primary={text} secondary={label} />
@@ -91,6 +95,7 @@ function ContactList() {
 }
 
 export default function InfoPage({ page }) {
+  const settings = useStoreSettings();
   let title;
   let content;
 
@@ -101,12 +106,12 @@ export default function InfoPage({ page }) {
         <Typography paragraph>
           Questions about an order, a product or your account? Our support team is here to help.
         </Typography>
-        <ContactList />
+        <ContactList site={settings.site} />
       </>
     );
   } else if (page === 'faq') {
     title = 'Frequently Asked Questions';
-    content = FAQ.map(({ q, a }) => (
+    content = faq(settings).map(({ q, a }) => (
       <Accordion key={q} disableGutters>
         <AccordionSummary expandIcon={<ExpandMore />}>
           <Typography fontWeight={600}>{q}</Typography>
@@ -115,7 +120,10 @@ export default function InfoPage({ page }) {
       </Accordion>
     ));
   } else {
-    const info = PAGES[page];
+    const base = PAGES[page];
+    const info = page === 'shipping'
+      ? { ...base, body: [faq(settings).find((f) => f.q === 'How much is shipping?').a] }
+      : base;
     title = info.title;
     content = (
       <>

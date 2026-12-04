@@ -42,15 +42,21 @@ class MySQLProvider extends DatabaseProviderInterface {
       waitForConnections: config.waitForConnections !== false,
       connectTimeout: config.connectTimeout || 10000,
       ssl: config.ssl || process.env.DB_SSL === 'true',
-      // Support for named timezone
-      timezone: config.timezone || process.env.DB_TIMEZONE || 'UTC',
+      // mysql2 accepts 'local', 'Z' or '+HH:MM' ('UTC' only produced a warning)
+      timezone: (() => {
+        const tz = config.timezone || process.env.DB_TIMEZONE || '+00:00';
+        return tz === 'UTC' ? '+00:00' : tz;
+      })(),
       // Support for multiple statements
-      multipleStatements: config.multipleStatements || false,
+      multipleStatements: config.multipleStatements ?? false,
       // Date strings instead of Date objects
-      dateStrings: config.dateStrings || true,
-      // Support for big numbers
-      supportBigNumbers: config.supportBigNumbers || true,
-      bigNumberStrings: config.bigNumberStrings || true,
+      dateStrings: config.dateStrings ?? true,
+      // DECIMAL columns (prices, totals) as numbers, not strings: the frontend
+      // does arithmetic and .toFixed() on them
+      decimalNumbers: config.decimalNumbers ?? true,
+      // BIGINT (e.g. COUNT(*)) as numbers; values beyond 2^53 still come back as strings
+      supportBigNumbers: config.supportBigNumbers ?? true,
+      bigNumberStrings: config.bigNumberStrings ?? false,
     };
 
     // Dynamic import to avoid requiring mysql2 if not used
@@ -89,7 +95,23 @@ class MySQLProvider extends DatabaseProviderInterface {
   async query(sql, params) {
     this._ensureInitialized();
     try {
-      const [rows, fields] = await this.pool.execute(sql, params);
+      // mysql2 rejects undefined bind values; services often pass optional
+      // request fields straight through, so treat undefined as SQL NULL.
+      const safeParams = Array.isArray(params)
+        ? params.map((p) => (p === undefined ? null : p))
+        : params;
+      const [rows, fields] = await this.pool.execute(sql, safeParams);
+      if (!Array.isArray(rows)) {
+        // INSERT/UPDATE/DELETE: services read result.insertId / result.affectedRows
+        // directly (as with mysql2), so expose them next to rows.
+        return {
+          rows,
+          fields,
+          insertId: rows.insertId,
+          affectedRows: rows.affectedRows,
+          changedRows: rows.changedRows,
+        };
+      }
       return { rows, fields };
     } catch (error) {
       console.error('[MySQLProvider] Query error:', error.message);

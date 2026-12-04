@@ -9,7 +9,7 @@ import {
 import {
   ShoppingCart, AccountCircle, Search as SearchIcon, Favorite,
   Loyalty as LoyaltyIcon, Menu as MenuIcon, Home, Info,
-  ShoppingBag, Person, ExitToApp, BorderColor,
+  ShoppingBag, Person, ExitToApp, BorderColor, AdminPanelSettings,
 } from '@mui/icons-material';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
@@ -174,22 +174,9 @@ const Navbar = () => {
       <Button color="inherit" component={Link} to="/about" startIcon={<Info />}>
         About
       </Button>
-      {isAuthenticated && (
-        <>
-          <Button color="inherit" component={Link} to="/orders" startIcon={<BorderColor />}>
-            Orders
-          </Button>
-          <Button color="inherit" component={Link} to="/wishlist" startIcon={<Favorite />}>
-            Wishlist
-          </Button>
-          <Button color="inherit" component={Link} to="/loyalty" startIcon={<LoyaltyIcon />}>
-            Loyalty
-          </Button>
-          <Button color="inherit" component={Link} to="/profile" startIcon={<Person />}>
-            Profile
-          </Button>
-        </>
-      )}
+      {/* Orders, Loyalty, Profile and Admin are in the account menu and the
+          wishlist has its own icon; repeating them here overflowed the bar
+          on screens narrower than ~1400px. */}
     </>
   );
 
@@ -275,7 +262,7 @@ const Navbar = () => {
                   >
                     <ListItemAvatar>
                       <Avatar
-                        src={product.primary_image || '/placeholder-product.jpg'}
+                        src={product.primary_image || '/placeholder-product.svg'}
                         variant="rounded"
                       />
                     </ListItemAvatar>
@@ -392,6 +379,12 @@ const Navbar = () => {
                 <ListItemIcon><LoyaltyIcon fontSize="small" /></ListItemIcon>
                 Loyalty
               </MenuItem>
+              {user?.user_type === 'admin' && (
+                <MenuItem component={Link} to="/admin" onClick={handleMenuClose}>
+                  <ListItemIcon><AdminPanelSettings fontSize="small" /></ListItemIcon>
+                  Admin portal
+                </MenuItem>
+              )}
               <Divider />
               <MenuItem onClick={handleLogout}>
                 <ListItemIcon><ExitToApp fontSize="small" /></ListItemIcon>
@@ -454,6 +447,12 @@ const Navbar = () => {
                   <ListItemIcon><Person /></ListItemIcon>
                   <ListItemText primary="Profile" />
                 </ListItemButton>
+                {user?.user_type === 'admin' && (
+                  <ListItemButton component={Link} to="/admin">
+                    <ListItemIcon><AdminPanelSettings /></ListItemIcon>
+                    <ListItemText primary="Admin portal" />
+                  </ListItemButton>
+                )}
               </>
             )}
           </List>

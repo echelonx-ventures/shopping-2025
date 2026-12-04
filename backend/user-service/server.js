@@ -850,6 +850,15 @@ app.put('/admin/users/:userId', authenticateToken, async (req, res) => {
     const { userId } = req.params;
     const { user_type, is_active, email_verified } = req.body;
 
+    if (user_type !== undefined && !['customer', 'seller', 'admin', 'support'].includes(user_type)) {
+      return res.status(400).json({ message: 'Invalid user type' });
+    }
+    // An admin can't demote or deactivate themselves (avoids locking out the last admin)
+    if (String(userId) === String(req.user.user_id)
+        && ((user_type !== undefined && user_type !== 'admin') || is_active === false)) {
+      return res.status(400).json({ message: "You can't remove your own admin access or deactivate your own account" });
+    }
+
     const updates = [];
     const values = [];
 

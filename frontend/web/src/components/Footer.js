@@ -5,10 +5,11 @@ import {
   Divider, InputAdornment, IconButton,
 } from '@mui/material';
 import { Link } from 'react-router-dom';
+import useStoreSettings from '../hooks/useStoreSettings';
 import MUILink from '@mui/material/Link';
 import {
   Facebook, Twitter, Instagram, YouTube,
-  Email, Phone, LocationOn, AccessTime,
+  Email, Phone, LocationOn,
 } from '@mui/icons-material';
 
 /* ──────────────────────────────────────────────
@@ -201,8 +202,10 @@ function ContactInfo({ icon: Icon, text }) {
         primary={text}
         primaryTypographyProps={{
           variant: 'body2',
-          sx: { color: 'rgba(255,255,255,0.75)', fontSize: '0.875rem' },
+          // Long values (e.g. the support email) wrap instead of widening the page
+          sx: { color: 'rgba(255,255,255,0.75)', fontSize: '0.875rem', overflowWrap: 'anywhere' },
         }}
+        sx={{ minWidth: 0 }}
       />
     </ListItem>
   );
@@ -212,6 +215,7 @@ function ContactInfo({ icon: Icon, text }) {
  *  Main Footer component
  * ═════════════════════════════════════════════ */
 const Footer = () => {
+  const { site, social_media: social } = useStoreSettings();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -253,10 +257,11 @@ const Footer = () => {
                 confidence and enjoy a seamless experience.
               </Typography>
               <Box sx={{ display: 'flex', gap: 0.5 }}>
-                <SocialIcon icon={Facebook} label="Facebook" href="https://facebook.com/easyshop" />
-                <SocialIcon icon={Twitter} label="Twitter" href="https://twitter.com/easyshop" />
-                <SocialIcon icon={Instagram} label="Instagram" href="https://instagram.com/easyshop" />
-                <SocialIcon icon={YouTube} label="YouTube" href="https://youtube.com/@easyshop" />
+                {/* Links from Admin > Store settings; unset ones are hidden */}
+                {social.facebook_url && <SocialIcon icon={Facebook} label="Facebook" href={social.facebook_url} />}
+                {social.twitter_url && <SocialIcon icon={Twitter} label="X (Twitter)" href={social.twitter_url} />}
+                {social.instagram_url && <SocialIcon icon={Instagram} label="Instagram" href={social.instagram_url} />}
+                {social.youtube_url && <SocialIcon icon={YouTube} label="YouTube" href={social.youtube_url} />}
               </Box>
             </Grid>
 
@@ -298,10 +303,10 @@ const Footer = () => {
             <Grid item xs={12} sm={6} md={2.4}>
               <SectionHeading>Contact</SectionHeading>
               <List disablePadding>
-                <ContactInfo icon={Email} text="support@echelonxventures.org" />
-                <ContactInfo icon={Phone} text="+1 (555) 123-4567" />
-                <ContactInfo icon={LocationOn} text="123 Commerce St, Digital City, DC 10001" />
-                <ContactInfo icon={AccessTime} text="Mon–Fri: 9 AM – 6 PM" />
+                {/* From Admin > Store settings; empty values are hidden */}
+                {site.contact_email && <ContactInfo icon={Email} text={site.contact_email} />}
+                {site.contact_phone && <ContactInfo icon={Phone} text={site.contact_phone} />}
+                {site.address && <ContactInfo icon={LocationOn} text={site.address} />}
               </List>
             </Grid>
 

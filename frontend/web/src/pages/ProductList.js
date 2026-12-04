@@ -220,7 +220,7 @@ const ProductList = () => {
                     <CardMedia
                       component="img"
                       height="200"
-                      image={product.primary_image || '/placeholder-product.jpg'}
+                      image={product.primary_image || '/placeholder-product.svg'}
                       alt={product.name}
                     />
                     <CardContent>
@@ -280,7 +280,7 @@ const ProductList = () => {
                     <ListItemAvatar sx={{ mr: 2 }}>
                       <Avatar
                         variant="rounded"
-                        src={product.primary_image || '/placeholder-product.jpg'}
+                        src={product.primary_image || '/placeholder-product.svg'}
                         alt={product.name}
                         sx={{ width: 120, height: 120 }}
                       />

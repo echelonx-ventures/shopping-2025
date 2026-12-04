@@ -76,18 +76,18 @@ const requireRole = (roles) => {
 // Configuration settings
 const configSettings = {
   site: {
-    name: 'AI E-Commerce Platform',
-    description: 'AI-Powered E-Commerce Platform with advanced analytics and personalization',
+    name: 'EasyShop',
+    description: 'Your one-stop shop for quality products at unbeatable prices.',
     logo_url: '',
     favicon_url: '',
     timezone: 'UTC',
     currency: 'USD',
     currency_symbol: '$',
     locale: 'en-US',
-    contact_email: 'support@ecommerce-platform.com',
-    contact_phone: '+1234567890',
-    address: '123 Commerce Street, Digital City, DC 10001',
-    company_name: 'AI E-Commerce Inc.'
+    contact_email: 'support@echelonxventures.org',
+    contact_phone: '', // set in Admin > Store settings
+    address: '',
+    company_name: 'EasyShop'
   },
   shop: {
     enable_registration: true,
@@ -116,7 +116,7 @@ const configSettings = {
     enable_free_shipping: true,
     free_shipping_min_amount: 100.00,
     enable_flat_rate: true,
-    flat_rate_cost: 10.00,
+    flat_rate_cost: 9.99,
     enable_local_pickup: true,
     enable_international_shipping: true,
     shipping_calculation_base: 'per_order', // 'per_order', 'per_item'
@@ -134,7 +134,7 @@ const configSettings = {
     stripe_secret_key: '',
     enable_cod: true,
     cod_minimum_amount: 0,
-    cod_maximum_amount: 5000,
+    cod_maximum_amount: 500,
     enable_bank_transfer: true,
     bank_details: '',
     enable_razorpay: false,
@@ -297,6 +297,50 @@ process.on('SIGINT', async () => {
 // ROUTES
 // ============================================
 
+// Public, read-only settings the storefront needs (no auth). Only fields listed
+// here are exposed; keys, secrets and SMTP/payment credentials never are.
+const PUBLIC_SETTINGS = {
+  site: ['name', 'description', 'currency', 'currency_symbol', 'locale',
+    'contact_email', 'contact_phone', 'address', 'company_name'],
+  shop: ['enable_registration', 'enable_wishlist', 'enable_reviews', 'show_out_of_stock'],
+  tax: ['enable_tax', 'tax_rate', 'display_prices_including_tax'],
+  shipping: ['enable_free_shipping', 'free_shipping_min_amount', 'enable_flat_rate', 'flat_rate_cost'],
+  payment: ['enable_cod', 'cod_maximum_amount'],
+  social_media: ['facebook_url', 'twitter_url', 'instagram_url', 'linkedin_url', 'youtube_url'],
+};
+
+const parseSettingValue = (raw, fallback) => {
+  if (typeof fallback === 'boolean') return raw === true || raw === 'true' || raw === '1';
+  if (typeof fallback === 'number') {
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  return raw;
+};
+
+app.get('/public-settings', async (req, res) => {
+  try {
+    const rows = await db.queryAll('SELECT setting_key, setting_value FROM system_config WHERE active = TRUE');
+    const saved = {};
+    rows.forEach((r) => { saved[r.setting_key] = r.setting_value; });
+
+    const result = {};
+    for (const [section, keys] of Object.entries(PUBLIC_SETTINGS)) {
+      result[section] = {};
+      for (const key of keys) {
+        const fallback = configSettings[section][key];
+        const raw = saved[`${section}.${key}`];
+        result[section][key] = raw === undefined ? fallback : parseSettingValue(raw, fallback);
+      }
+    }
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json(result);
+  } catch (error) {
+    console.error('Get public settings error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
 // Get all configuration settings
 app.get('/settings', authenticateToken, requireRole(['admin']), async (req, res) => {
   try {
@@ -311,7 +355,8 @@ app.get('/settings', authenticateToken, requireRole(['admin']), async (req, res)
     // Get configuration from database
     const configs = await db.queryAll('SELECT * FROM system_config WHERE active = TRUE');
 
-    const allSettings = { ...configSettings };
+    // Deep copy: writing saved values into a shallow copy mutated the defaults
+    const allSettings = JSON.parse(JSON.stringify(configSettings));
 
     // Override defaults with saved values
     if (configs.length > 0) {

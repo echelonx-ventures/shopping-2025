@@ -80,6 +80,18 @@ const authenticateToken = (req, res, next) => {
   });
 };
 
+// For public routes: true when the request carries a valid admin token
+const isAdminRequest = (req) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  if (!token) return false;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET).user_type === 'admin';
+  } catch {
+    return false;
+  }
+};
+
 // Authorization middleware for specific user types
 const requireRole = (roles) => {
   return (req, res, next) => {
@@ -98,6 +110,21 @@ const generateSlug = (name) => {
     .replace(/\s+/g, '-') // Replace spaces with hyphens
     .replace(/-+/g, '-') // Replace multiple hyphens with single hyphen
     .trim('-'); // Remove leading/trailing hyphens
+};
+
+// Slugs are unique in the products table; add -2, -3, ... when the name is taken
+const uniqueSlug = async (name, excludeProdId = null) => {
+  const base = generateSlug(name) || 'product';
+  let candidate = base;
+  for (let n = 2; n < 1000; n += 1) {
+    const taken = await db.queryOne(
+      'SELECT prod_id FROM products WHERE slug = ? AND (? IS NULL OR prod_id <> ?)',
+      [candidate, excludeProdId, excludeProdId]
+    );
+    if (!taken) return candidate;
+    candidate = `${base}-${n}`;
+  }
+  return `${base}-${Date.now()}`;
 };
 
 // ============================================
@@ -211,7 +238,13 @@ app.get('/', async (req, res) => {
       limit = 20
     } = req.query;
 
-    let query = 'SELECT p.*, c.name as category_name FROM products p LEFT JOIN categories c ON p.category_id = c.cat_id WHERE p.is_active = TRUE AND p.is_deleted = FALSE';
+    // Admins can list deactivated products too (admin portal), never deleted ones
+    const activeFilter = req.query.include_inactive === 'true' && isAdminRequest(req)
+      ? 'p.is_deleted = FALSE'
+      : 'p.is_active = TRUE AND p.is_deleted = FALSE';
+    let query = `SELECT p.*, c.name as category_name,
+      (SELECT image_url FROM product_images WHERE prod_id = p.prod_id AND is_primary = TRUE LIMIT 1) as primary_image
+      FROM products p LEFT JOIN categories c ON p.category_id = c.cat_id WHERE ${activeFilter}`;
     const params = [];
 
     // Add category filter
@@ -258,7 +291,7 @@ app.get('/', async (req, res) => {
     const products = await db.queryAll(query, params);
 
     // Get total count for pagination
-    let countQuery = 'SELECT COUNT(*) as total FROM products p WHERE p.is_active = TRUE AND p.is_deleted = FALSE';
+    let countQuery = `SELECT COUNT(*) as total FROM products p WHERE ${activeFilter}`;
     const countParams = [...params.slice(0, params.length - 2)]; // Remove limit and offset params
     const countResult = await db.queryOne(countQuery, countParams);
     const total = countResult.total;
@@ -297,6 +330,164 @@ app.get('/health', async (req, res) => {
       timestamp: new Date().toISOString(),
       error: error.message
     });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Categories (public list; admin create/update/delete)
+// ---------------------------------------------------------------------------
+const slugify = (text) => String(text).toLowerCase().trim()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+
+app.get('/categories', async (req, res) => {
+  try {
+    const includeInactive = req.query.include_inactive === 'true';
+    const categories = await db.queryAll(
+      `SELECT c.cat_id, c.name, c.slug, c.description, c.image_url, c.parent_cat_id, c.is_active,
+       (SELECT COUNT(*) FROM products p WHERE p.category_id = c.cat_id AND p.is_deleted = FALSE) AS product_count
+       FROM categories c ${includeInactive ? '' : 'WHERE c.is_active = TRUE'}
+       ORDER BY c.name`
+    );
+    res.json({ categories });
+  } catch (error) {
+    console.error('Get categories error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+app.post('/categories', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const { name, description, image_url, parent_cat_id } = req.body;
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ message: 'Category name is required' });
+    }
+    const slug = slugify(name);
+    const existing = await db.queryOne('SELECT cat_id FROM categories WHERE slug = ?', [slug]);
+    if (existing) {
+      return res.status(409).json({ message: 'A category with this name already exists' });
+    }
+    const result = await db.query(
+      'INSERT INTO categories (name, slug, description, image_url, parent_cat_id, level) VALUES (?, ?, ?, ?, ?, ?)',
+      [String(name).trim(), slug, description || null, image_url || null, parent_cat_id || null, parent_cat_id ? 1 : 0]
+    );
+    const category = await db.queryOne('SELECT * FROM categories WHERE cat_id = ?', [result.insertId]);
+    res.status(201).json({ category });
+  } catch (error) {
+    console.error('Create category error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+app.put('/categories/:cat_id', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const { name, description, image_url, is_active } = req.body;
+    const updates = [];
+    const values = [];
+    if (name !== undefined) {
+      if (!String(name).trim()) return res.status(400).json({ message: 'Category name cannot be empty' });
+      updates.push('name = ?', 'slug = ?');
+      values.push(String(name).trim(), slugify(name));
+    }
+    if (description !== undefined) { updates.push('description = ?'); values.push(description || null); }
+    if (image_url !== undefined) { updates.push('image_url = ?'); values.push(image_url || null); }
+    if (is_active !== undefined) { updates.push('is_active = ?'); values.push(!!is_active); }
+    if (updates.length === 0) {
+      return res.status(400).json({ message: 'No fields to update' });
+    }
+    values.push(req.params.cat_id);
+    const result = await db.query(`UPDATE categories SET ${updates.join(', ')} WHERE cat_id = ?`, values);
+    if (!result.affectedRows) {
+      return res.status(404).json({ message: 'Category not found' });
+    }
+    const category = await db.queryOne('SELECT * FROM categories WHERE cat_id = ?', [req.params.cat_id]);
+    res.json({ category });
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: 'A category with this name already exists' });
+    }
+    console.error('Update category error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Deactivates rather than deletes, so products keep their category
+app.delete('/categories/:cat_id', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const result = await db.query('UPDATE categories SET is_active = FALSE WHERE cat_id = ?', [req.params.cat_id]);
+    if (!result.affectedRows) {
+      return res.status(404).json({ message: 'Category not found' });
+    }
+    res.json({ message: 'Category deactivated' });
+  } catch (error) {
+    console.error('Delete category error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Fixed paths must be declared before '/:prod_id', which would otherwise match
+// them as a product id (e.g. GET /featured looked up product "featured").
+// Get products by seller
+app.get('/seller/:seller_id', authenticateToken, async (req, res) => {
+  try {
+    const seller_id = req.params.seller_id;
+    const isOwnProducts = req.user && req.user.user_id == seller_id;
+    const isAdmin = req.user && req.user.user_type === 'admin';
+
+    // Only allow accessing own products or if admin
+    if (!isOwnProducts && !isAdmin) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const products = await db.queryAll(
+      `SELECT p.*, c.name as category_name FROM products p
+       LEFT JOIN categories c ON p.category_id = c.cat_id
+       WHERE p.seller_id = ? AND p.is_deleted = FALSE
+       ORDER BY p.created_at DESC`,
+      [seller_id]
+    );
+
+    res.json(products);
+  } catch (error) {
+    console.error('Get seller products error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get featured products
+app.get('/featured', async (req, res) => {
+  try {
+    const products = await db.queryAll(
+      `SELECT p.*, c.name as category_name,
+       (SELECT image_url FROM product_images WHERE prod_id = p.prod_id AND is_primary = TRUE LIMIT 1) as primary_image
+       FROM products p
+       LEFT JOIN categories c ON p.category_id = c.cat_id
+       WHERE p.is_active = TRUE AND p.is_deleted = FALSE AND p.is_featured = TRUE
+       ORDER BY p.created_at DESC LIMIT 10`
+    );
+
+    res.json(products);
+  } catch (error) {
+    console.error('Get featured products error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Get products by category
+app.get('/category/:cat_id', async (req, res) => {
+  try {
+    const cat_id = req.params.cat_id;
+    const products = await db.queryAll(
+      `SELECT p.*, c.name as category_name FROM products p
+       LEFT JOIN categories c ON p.category_id = c.cat_id
+       WHERE p.category_id = ? AND p.is_active = TRUE AND p.is_deleted = FALSE
+       ORDER BY p.created_at DESC`,
+      [cat_id]
+    );
+
+    res.json(products);
+  } catch (error) {
+    console.error('Get products by category error:', error);
+    res.status(500).json({ message: 'Internal server error' });
   }
 });
 
@@ -358,7 +549,8 @@ app.post('/', authenticateToken, requireRole(['seller', 'admin']), async (req, r
       size,
       material,
       category_id,
-      is_featured
+      is_featured,
+      image_url
     } = req.body;
 
     // Validate required fields
@@ -367,7 +559,7 @@ app.post('/', authenticateToken, requireRole(['seller', 'admin']), async (req, r
     }
 
     // Generate slug
-    const slug = generateSlug(name);
+    const slug = await uniqueSlug(name);
 
     // Check if SKU is unique
     if (sku) {
@@ -395,11 +587,23 @@ app.post('/', authenticateToken, requireRole(['seller', 'admin']), async (req, r
       ]
     );
 
-    // Insert into inventory
-    await db.query(
-      'INSERT INTO product_inventory (prod_id, seller_id, stock_quantity, min_stock_level) VALUES (?, ?, ?, ?)',
-      [result.insertId, req.user.user_id, parseInt(stock_quantity) || 0, parseInt(min_stock_level) || 0]
-    );
+    // Per-seller inventory row (references sellers.seller_id, not the user id).
+    // Products added by the store itself (admins without a seller profile) keep
+    // their stock on products.stock_quantity only.
+    const sellerProfile = await db.queryOne('SELECT seller_id FROM sellers WHERE user_id = ?', [req.user.user_id]);
+    if (sellerProfile) {
+      await db.query(
+        'INSERT INTO product_inventory (prod_id, seller_id, stock_quantity, min_stock_level) VALUES (?, ?, ?, ?)',
+        [result.insertId, sellerProfile.seller_id, parseInt(stock_quantity) || 0, parseInt(min_stock_level) || 0]
+      );
+    }
+
+    if (image_url) {
+      await db.query(
+        'INSERT INTO product_images (prod_id, image_url, alt_text, is_primary) VALUES (?, ?, ?, TRUE)',
+        [result.insertId, image_url, name]
+      );
+    }
 
     res.status(201).json({
       message: 'Product created successfully',
@@ -449,13 +653,14 @@ app.put('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async 
       material,
       category_id,
       is_active,
-      is_featured
+      is_featured,
+      image_url
     } = req.body;
 
     // Generate new slug if name changed
     let slug = null;
     if (name) {
-      slug = generateSlug(name);
+      slug = await uniqueSlug(name, prod_id);
     }
 
     // Update product
@@ -490,7 +695,10 @@ app.put('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async 
         min_stock_level !== undefined ? parseInt(min_stock_level) : null,
         weight ? parseFloat(weight) : null, dimensions || null,
         brand || null, model || null, color || null, size || null,
-        material || null, category_id || null, is_active, is_featured,
+        material || null, category_id || null,
+        // mysql2 rejects undefined bind values; null keeps the current value
+        is_active === undefined ? null : !!is_active,
+        is_featured === undefined ? null : !!is_featured,
         prod_id
       ]
     );
@@ -506,6 +714,17 @@ app.put('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), async 
        min_stock_level !== undefined ? parseInt(min_stock_level) : null,
        prod_id]
     );
+
+    // Replace the primary image when a new URL is given ('' removes it)
+    if (image_url !== undefined) {
+      await db.query('DELETE FROM product_images WHERE prod_id = ? AND is_primary = TRUE', [prod_id]);
+      if (image_url) {
+        await db.query(
+          'INSERT INTO product_images (prod_id, image_url, alt_text, is_primary) VALUES (?, ?, ?, TRUE)',
+          [prod_id, image_url, name || null]
+        );
+      }
+    }
 
     res.json({ message: 'Product updated successfully' });
   } catch (error) {
@@ -546,71 +765,6 @@ app.delete('/:prod_id', authenticateToken, requireRole(['seller', 'admin']), asy
     res.json({ message: 'Product deleted successfully' });
   } catch (error) {
     console.error('Delete product error:', error);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-});
-
-// Get products by seller
-app.get('/seller/:seller_id', async (req, res) => {
-  try {
-    const seller_id = req.params.seller_id;
-    const isOwnProducts = req.user && req.user.user_id == seller_id;
-    const isAdmin = req.user && req.user.user_type === 'admin';
-
-    // Only allow accessing own products or if admin
-    if (!isOwnProducts && !isAdmin) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
-
-    const products = await db.queryAll(
-      `SELECT p.*, c.name as category_name FROM products p
-       LEFT JOIN categories c ON p.category_id = c.cat_id
-       WHERE p.seller_id = ? AND p.is_deleted = FALSE
-       ORDER BY p.created_at DESC`,
-      [seller_id]
-    );
-
-    res.json(products);
-  } catch (error) {
-    console.error('Get seller products error:', error);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-});
-
-// Get featured products
-app.get('/featured', async (req, res) => {
-  try {
-    const products = await db.queryAll(
-      `SELECT p.*, c.name as category_name,
-       (SELECT image_url FROM product_images WHERE prod_id = p.prod_id AND is_primary = TRUE LIMIT 1) as primary_image
-       FROM products p
-       LEFT JOIN categories c ON p.category_id = c.cat_id
-       WHERE p.is_active = TRUE AND p.is_deleted = FALSE AND p.is_featured = TRUE
-       ORDER BY p.created_at DESC LIMIT 10`
-    );
-
-    res.json(products);
-  } catch (error) {
-    console.error('Get featured products error:', error);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-});
-
-// Get products by category
-app.get('/category/:cat_id', async (req, res) => {
-  try {
-    const cat_id = req.params.cat_id;
-    const products = await db.queryAll(
-      `SELECT p.*, c.name as category_name FROM products p
-       LEFT JOIN categories c ON p.category_id = c.cat_id
-       WHERE p.category_id = ? AND p.is_active = TRUE AND p.is_deleted = FALSE
-       ORDER BY p.created_at DESC`,
-      [cat_id]
-    );
-
-    res.json(products);
-  } catch (error) {
-    console.error('Get products by category error:', error);
     res.status(500).json({ message: 'Internal server error' });
   }
 });

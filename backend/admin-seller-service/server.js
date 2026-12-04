@@ -165,7 +165,8 @@ process.on('SIGINT', async () => {
 // ============================================
 
 // Get dashboard statistics
-app.get('/dashboard', authenticateToken, async (req, res) => {
+// Platform-wide revenue and user counts: admins only
+app.get('/dashboard', authenticateToken, requireRole(['admin']), async (req, res) => {
   try {
     const stats = {};
 
@@ -183,7 +184,7 @@ app.get('/dashboard', authenticateToken, async (req, res) => {
 
     // Get total revenue
     const revenueResult = await db.queryOne(
-      'SELECT SUM(total_amount) as total_revenue FROM orders WHERE order_status IN ("confirmed", "processing", "shipped", "delivered")'
+      "SELECT SUM(total_amount) as total_revenue FROM orders WHERE order_status IN ('confirmed', 'processing', 'shipped', 'delivered')"
     );
     stats.totalRevenue = revenueResult?.total_revenue || 0;
 
@@ -206,7 +207,7 @@ app.get('/dashboard', authenticateToken, async (req, res) => {
         SUM(total_amount) as revenue
       FROM orders
       WHERE created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
-        AND order_status IN ("confirmed", "processing", "shipped", "delivered")
+        AND order_status IN ('confirmed', 'processing', 'shipped', 'delivered')
       GROUP BY DATE_FORMAT(created_at, '%Y-%m')
       ORDER BY month DESC
     `);
@@ -304,8 +305,9 @@ app.put('/sellers/:seller_id/status', authenticateToken, requireRole(['admin']),
       );
 
       if (seller) {
+        // A verified seller gets the seller role (customers only; admins keep theirs)
         await db.query(
-          'UPDATE users SET is_active = TRUE WHERE user_id = ?',
+          "UPDATE users SET is_active = TRUE, user_type = IF(user_type = 'customer', 'seller', user_type) WHERE user_id = ?",
           [seller.user_id]
         );
       }

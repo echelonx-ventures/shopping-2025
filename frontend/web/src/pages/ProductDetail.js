@@ -60,7 +60,7 @@ const ProductDetail = () => {
         prod_id: product.prod_id,
         name: product.name,
         price: product.sale_price || product.price,
-        image: product.primary_image || '/placeholder-product.jpg',
+        image: product.primary_image || '/placeholder-product.svg',
       }];
     }
     localStorage.setItem('wishlists', JSON.stringify(newWishlists));
@@ -84,7 +84,7 @@ const ProductDetail = () => {
         prod_id: product.prod_id,
         name: product.name,
         price: product.sale_price || product.price,
-        image: product.primary_image || '/placeholder-product.jpg',
+        image: product.primary_image || '/placeholder-product.svg',
         quantity: parseInt(quantity)
       }));
     }
@@ -119,7 +119,7 @@ const ProductDetail = () => {
                 component="img"
                 image={product.images && product.images.length > 0 
                   ? product.images[selectedImage]?.image_url 
-                  : product.primary_image || '/placeholder-product.jpg'}
+                  : product.primary_image || '/placeholder-product.svg'}
                 alt={product.name}
                 sx={{ objectFit: 'contain', height: 400 }}
               />
@@ -258,7 +258,7 @@ const ProductDetail = () => {
                   <CardMedia
                     component="img"
                     height="200"
-                    image={rp.primary_image || '/placeholder-product.jpg'}
+                    image={rp.primary_image || '/placeholder-product.svg'}
                     alt={rp.name}
                     sx={{ objectFit: 'cover' }}
                   />

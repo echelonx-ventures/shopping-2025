@@ -43,11 +43,12 @@ function getDefaultProviderConfigs() {
       waitForConnections: true,
       connectTimeout: 10000,
       ssl: process.env.DB_SSL === 'true',
-      timezone: process.env.DB_TIMEZONE || 'UTC',
+      timezone: process.env.DB_TIMEZONE || '+00:00',
       multipleStatements: false,
       dateStrings: true,
+      decimalNumbers: true,
       supportBigNumbers: true,
-      bigNumberStrings: true,
+      bigNumberStrings: false,
     },
 
     // Cache providers

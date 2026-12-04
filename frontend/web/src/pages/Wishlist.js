@@ -135,7 +135,7 @@ export default function Wishlist() {
         <Grid container spacing={3}>
           {wishlistItems.map((item) => {
             const product = item.product;
-            const img = product.prod_img || '/placeholder-product.jpg';
+            const img = product.prod_img || '/placeholder-product.svg';
             const price = product.price;
             const name = product.prod_name || 'Product';
             const inStock = product.stock > 0;

@@ -91,6 +91,39 @@ const requireRole = (roles) => {
 };
 
 // Generate order number using the database function
+// Tax and shipping rates from Admin > Store settings (system_config table).
+// Defaults match admin-config-service and the storefront's checkout summary.
+const STORE_RATE_DEFAULTS = {
+  'tax.enable_tax': true,
+  'tax.tax_rate': 0.08,
+  'shipping.enable_free_shipping': true,
+  'shipping.free_shipping_min_amount': 100,
+  'shipping.enable_flat_rate': true,
+  'shipping.flat_rate_cost': 9.99,
+};
+
+const getStoreRates = async () => {
+  const rates = { ...STORE_RATE_DEFAULTS };
+  try {
+    const keys = Object.keys(STORE_RATE_DEFAULTS);
+    const rows = await db.queryAll(
+      `SELECT setting_key, setting_value FROM system_config WHERE active = TRUE AND setting_key IN (${keys.map(() => '?').join(', ')})`,
+      keys
+    );
+    for (const { setting_key, setting_value } of rows) {
+      const fallback = STORE_RATE_DEFAULTS[setting_key];
+      if (typeof fallback === 'boolean') {
+        rates[setting_key] = setting_value === 'true' || setting_value === '1';
+      } else if (Number.isFinite(Number(setting_value))) {
+        rates[setting_key] = Number(setting_value);
+      }
+    }
+  } catch (error) {
+    console.error('Failed to read store rates, using defaults:', error.message);
+  }
+  return rates;
+};
+
 const generateOrderNumber = async () => {
   try {
     const result = await db.queryOne('SELECT generate_order_number() as order_number');
@@ -187,10 +220,27 @@ app.post('/', authenticateToken, async (req, res) => {
     const {
       billing_address_id,
       shipping_address_id,
+      shipping_address,
       items,
       payment_method,
       coupon_code
     } = req.body;
+
+    // Checkout sends the delivery address itself; it is saved to the customer's
+    // addresses inside the order transaction below.
+    const newAddress = !shipping_address_id && shipping_address && typeof shipping_address === 'object'
+      ? {
+        address_line1: String(shipping_address.address_line1 || '').trim(),
+        address_line2: String(shipping_address.address_line2 || '').trim() || null,
+        city: String(shipping_address.city || '').trim(),
+        state: String(shipping_address.state || '').trim(),
+        postal_code: String(shipping_address.postal_code || '').trim(),
+        country: String(shipping_address.country || '').trim(),
+      }
+      : null;
+    if (newAddress && ['address_line1', 'city', 'state', 'postal_code', 'country'].some((k) => !newAddress[k])) {
+      return res.status(400).json({ message: 'Shipping address is incomplete' });
+    }
 
     // Validate required fields
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -231,7 +281,7 @@ app.post('/', authenticateToken, async (req, res) => {
 
       // Check product exists and get details
       const product = await db.queryOne(
-        'SELECT prod_id, name, price, stock_quantity FROM products WHERE prod_id = ? AND is_active = TRUE AND is_deleted = FALSE',
+        'SELECT prod_id, name, price, sale_price, stock_quantity FROM products WHERE prod_id = ? AND is_active = TRUE AND is_deleted = FALSE',
         [prod_id]
       );
 
@@ -244,14 +294,17 @@ app.post('/', authenticateToken, async (req, res) => {
         return res.status(400).json({ message: `Insufficient stock for ${product.name}` });
       }
 
-      // Calculate item total
-      const itemTotal = product.price * quantity;
+      // Charge the sale price when there is one (as the product page and cart show)
+      const listPrice = Number(product.price);
+      const salePrice = Number(product.sale_price);
+      const unitPrice = salePrice > 0 && salePrice < listPrice ? salePrice : listPrice;
+      const itemTotal = Math.round(unitPrice * quantity * 100) / 100;
       subtotal += itemTotal;
 
       orderItems.push({
         prod_id,
         quantity,
-        unit_price: product.price,
+        unit_price: unitPrice,
         total_price: itemTotal
       });
     }
@@ -295,9 +348,12 @@ app.post('/', authenticateToken, async (req, res) => {
     }
 
     // Calculate totals
-    const tax_amount = subtotal * 0.08; // 8% tax as example
-    const shipping_cost = subtotal > 100 ? 0 : 15; // Free shipping for orders over $100
-    const total_amount = subtotal + tax_amount + shipping_cost - discount_amount;
+    const rates = await getStoreRates();
+    const round2 = (n) => Math.round(n * 100) / 100;
+    const tax_amount = round2(rates['tax.enable_tax'] ? subtotal * rates['tax.tax_rate'] : 0);
+    const freeShipping = rates['shipping.enable_free_shipping'] && subtotal >= rates['shipping.free_shipping_min_amount'];
+    const shipping_cost = freeShipping || !rates['shipping.enable_flat_rate'] ? 0 : rates['shipping.flat_rate_cost'];
+    const total_amount = round2(subtotal + tax_amount + shipping_cost - discount_amount);
 
     // Generate order number
     const order_number = await generateOrderNumber();
@@ -307,15 +363,25 @@ app.post('/', authenticateToken, async (req, res) => {
     try {
       await conn.beginTransaction();
 
-      // Insert order
-      const orderResult = await conn.query(
+      let shippingAddressId = shipping_address_id || null;
+      if (newAddress) {
+        const [addrResult] = await conn.query(
+          'INSERT INTO user_addresses (user_id, address_line1, address_line2, city, state, postal_code, country) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [req.user.user_id, newAddress.address_line1, newAddress.address_line2, newAddress.city,
+            newAddress.state, newAddress.postal_code, newAddress.country]
+        );
+        shippingAddressId = addrResult.insertId;
+      }
+
+      // Insert order (raw connection: query() resolves to [result, fields])
+      const [orderResult] = await conn.query(
         `INSERT INTO orders (
           order_number, user_id, billing_address_id, shipping_address_id,
           subtotal, tax_amount, shipping_cost, discount_amount, total_amount, payment_method
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           order_number, req.user.user_id, billing_address_id || null,
-          shipping_address_id || null, subtotal, tax_amount,
+          shippingAddressId, subtotal, tax_amount,
           shipping_cost, discount_amount, total_amount, payment_method || null
         ]
       );
@@ -329,7 +395,13 @@ app.post('/', authenticateToken, async (req, res) => {
           [order_id, item.prod_id, item.quantity, item.unit_price, item.total_price]
         );
 
-        // Update product inventory
+        // Reduce the product's stock (checked above and shown in the shop)
+        await conn.query(
+          'UPDATE products SET stock_quantity = GREATEST(stock_quantity - ?, 0) WHERE prod_id = ?',
+          [item.quantity, item.prod_id]
+        );
+
+        // Per-seller inventory, when the product has one
         await conn.query(
           'UPDATE product_inventory SET stock_quantity = stock_quantity - ? WHERE prod_id = ? AND seller_id = (SELECT seller_id FROM products WHERE prod_id = ?)',
           [item.quantity, item.prod_id, item.prod_id]

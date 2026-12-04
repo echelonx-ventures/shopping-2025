@@ -118,7 +118,12 @@ describe('Admin/Seller Service - Admin/Seller Endpoints', () => {
       expect(response.status).toBe(401);
     });
 
-    it('should return dashboard stats for authenticated user', async () => {
+    it('should return 403 for non-admin users', async () => {
+      const response = await request(app).get('/dashboard').set('Authorization', 'Bearer user-token');
+      expect(response.status).toBe(403);
+    });
+
+    it('should return dashboard stats for admin', async () => {
       mockDb.queryAll
         .mockResolvedValueOnce([[ { user_type: 'customer', count: 100 }, { user_type: 'seller', count: 10 } ]])  // user counts
         .mockResolvedValueOnce([[ { order_status: 'delivered', count: 50 } ]])  // order counts
@@ -126,7 +131,7 @@ describe('Admin/Seller Service - Admin/Seller Endpoints', () => {
         .mockResolvedValueOnce([[ { total_orders: 200 } ]])  // total orders
         .mockResolvedValueOnce([[ { total_products: 150 } ]])  // total products
         .mockResolvedValueOnce([[]]);  // monthly revenue
-      const response = await request(app).get('/dashboard').set('Authorization', 'Bearer user-token');
+      const response = await request(app).get('/dashboard').set('Authorization', 'Bearer admin-token');
       expect(response.status).toBe(200);
       expect(response.body).toHaveProperty('userCounts');
       expect(response.body).toHaveProperty('orderCounts');

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { createOrder } from '../store/slices/orderSlice';
+import useStoreSettings, { calculateOrderTotals } from '../hooks/useStoreSettings';
 import { clearCart } from '../store/slices/cartSlice';
 import { createPaymentIntent, confirmPayment, clearPaymentIntent, setStripeClientSecret } from '../store/slices/paymentSlice';
 import {
@@ -42,9 +43,10 @@ const Checkout = () => {
   // Derived totals from localStorage cart (mirrors Redux state)
   const cart = cartItems.length > 0 ? cartItems : (JSON.parse(localStorage.getItem('cart')) || []);
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-  const shippingCost = subtotal > 0 ? (subtotal > 100 ? 0 : 9.99) : 0;
-  const tax = subtotal * 0.08;
-  const total = subtotal + shippingCost + tax;
+  // Tax and shipping come from Admin > Store settings
+  const storeSettings = useStoreSettings();
+  const { shippingCost, tax, total } = calculateOrderTotals(subtotal, storeSettings);
+  const codLimit = Number(storeSettings.payment.cod_maximum_amount) || 0;
 
   // Create payment intent when moving to payment step
   const handleNext = async () => {
@@ -90,19 +92,21 @@ const Checkout = () => {
         console.log('Payment confirmed with client secret:', stripeClientSecret);
       }
 
+      // Field names match order-service POST /. The server prices the order
+      // itself (product prices + store tax/shipping settings), so no totals are sent.
       const orderData = {
         items: cart.map((item) => ({
-          productId: item.prod_id,
-          name: item.name,
+          prod_id: item.prod_id,
           quantity: item.quantity,
-          price: item.price
         })),
-        shippingAddress: { ...shipping },
-        paymentMethod,
-        subtotal: subtotal.toFixed(2),
-        shipping: shippingCost.toFixed(2),
-        tax: tax.toFixed(2),
-        total: total.toFixed(2)
+        shipping_address: {
+          address_line1: shipping.address,
+          city: shipping.city,
+          state: shipping.state,
+          postal_code: shipping.zip,
+          country: shipping.country,
+        },
+        payment_method: paymentMethod,
       };
 
       const result = await dispatch(createOrder(orderData));
@@ -112,7 +116,8 @@ const Checkout = () => {
         return;
       }
 
-      const orderId = result.payload?.id || result.payload?.orderId || result.payload?._id;
+      // order-service responds with { order_id, order_number, total_amount }
+      const orderId = result.payload?.order_number || result.payload?.order_id;
       dispatch(clearCart());
       dispatch(clearPaymentIntent());
       localStorage.removeItem('cart');
@@ -231,7 +236,9 @@ const Checkout = () => {
                 <RadioGroup value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} row>
                   <FormControlLabel value="credit_card" control={<Radio />} label="Credit / Debit Card" />
                   <FormControlLabel value="paypal" control={<Radio />} label="PayPal" />
-                  <FormControlLabel value="cod" control={<Radio />} label="Cash on Delivery" />
+                  {storeSettings.payment.enable_cod && (!codLimit || total <= codLimit) && (
+                    <FormControlLabel value="cod" control={<Radio />} label="Cash on Delivery" />
+                  )}
                 </RadioGroup>
                 {paymentMethod === 'credit_card' && (
                   <Card variant="outlined" sx={{ mt: 2 }}>
@@ -267,7 +274,7 @@ const Checkout = () => {
                 )}
                 {paymentMethod === 'cod' && (
                   <Alert severity="info" sx={{ mt: 2 }}>
-                    Pay with cash when your order is delivered. Available for orders under $500.
+                    Pay with cash when your order is delivered.{codLimit ? ` Available for orders up to $${codLimit}.` : ''}
                   </Alert>
                 )}
               </Box>

@@ -4,6 +4,15 @@ import '@testing-library/jest-dom';
 import { BrowserRouter } from 'react-router-dom';
 import Footer from '../Footer';
 
+/* ── Store settings (normally loaded from /api/config/public-settings) ── */
+jest.mock('../../hooks/useStoreSettings', () => ({
+  __esModule: true,
+  default: () => ({
+    site: { contact_email: 'support@example.test', contact_phone: '', address: '1 Test Street' },
+    social_media: { facebook_url: 'https://facebook.com/example', twitter_url: '', instagram_url: '', youtube_url: '' },
+  }),
+}));
+
 /* ── MUI icon mocks ───────────────────────────────── */
 jest.mock('@mui/icons-material', () => {
   const R = require('react');
@@ -100,6 +109,15 @@ describe('Footer', () => {
     render(React.createElement(Footer), { wrapper: Wrapper });
     expect(screen.getByPlaceholderText('Enter your email')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Subscribe/i })).toBeInTheDocument();
+  });
+
+  it('shows contact details and social links from store settings, hiding empty ones', () => {
+    render(React.createElement(Footer), { wrapper: Wrapper });
+    expect(screen.getByText('support@example.test')).toBeInTheDocument();
+    expect(screen.getByText('1 Test Street')).toBeInTheDocument();
+    expect(screen.queryByText('+1 (555) 123-4567')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Facebook')).toHaveAttribute('href', 'https://facebook.com/example');
+    expect(screen.queryByLabelText('YouTube')).not.toBeInTheDocument();
   });
 
   it('has multiple link sections', () => {
