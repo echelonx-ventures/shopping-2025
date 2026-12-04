@@ -89,6 +89,8 @@ const mockConnection = {
 };
 
 beforeEach(() => {
+  // Integration lookups are cached for 30s; start each test fresh
+  require("../../shared/integrations").clearCache();
   // Reset mocks to clear implementations and call history
   mockDb.queryAll.mockReset();
   mockDb.queryOne.mockReset();
@@ -101,6 +103,7 @@ beforeEach(() => {
   mockConnection.release.mockReset();
 
   // Re-setup default mock implementations
+  mockDb.queryAll.mockReset();
   mockDb.queryAll.mockResolvedValue([]);
   mockDb.queryOne.mockResolvedValue(null);
   mockDb.query.mockResolvedValue({ rows: { affectedRows: 0, insertId: 0 }, fields: [] });
@@ -138,6 +141,32 @@ describe('Order Service - Order Endpoints', () => {
 
       // Route may return 201 if fully implemented or 404/401/400 if not
       expect([201, 401, 404, 500, 400]).toContain(response.status);
+    });
+
+    it('should reject a payment method that is not active in Integrations', async () => {
+      mockDb.queryOne.mockResolvedValueOnce({ prod_id: 1, name: 'Test', price: 49.99, sale_price: null, stock_quantity: 10 });
+      mockDb.queryAll.mockResolvedValue([]); // no active payment providers
+      const response = await request(app)
+        .post('/')
+        .set('Authorization', 'Bearer user-token')
+        .send({ items: [{ prod_id: 1, quantity: 1 }], payment_method: 'stripe' });
+      expect(response.status).toBe(400);
+      expect(response.body.message).toMatch(/payment method is not available/i);
+    });
+
+    it('should reject cash on delivery above its limit', async () => {
+      mockDb.queryOne.mockResolvedValueOnce({ prod_id: 1, name: 'Test', price: 400, sale_price: null, stock_quantity: 10 });
+      mockDb.queryAll.mockImplementation(async (sql) => (
+        /FROM integrations/.test(sql)
+          ? [{ provider: 'cod', is_default: 1, config_json: JSON.stringify({ max_order_amount: 100 }) }]
+          : []
+      ));
+      const response = await request(app)
+        .post('/')
+        .set('Authorization', 'Bearer user-token')
+        .send({ items: [{ prod_id: 1, quantity: 1 }], payment_method: 'cod' });
+      expect(response.status).toBe(400);
+      expect(response.body.message).toMatch(/up to \$100/);
     });
 
     it('should return 400 for missing items', async () => {

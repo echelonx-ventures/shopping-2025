@@ -3,7 +3,7 @@ import { Routes, Route, NavLink, Navigate } from 'react-router-dom';
 import { Box, Paper, List, ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import {
   Dashboard as DashboardIcon, Inventory2, Category, ReceiptLong, People, RateReview,
-  Storefront, SupportAgent, Settings,
+  Storefront, SupportAgent, Settings, Extension,
 } from '@mui/icons-material';
 import Overview from './Overview';
 import Products from './Products';
@@ -14,6 +14,7 @@ import Reviews from './Reviews';
 import Sellers from './Sellers';
 import SupportTickets from './SupportTickets';
 import StoreSettings from './StoreSettings';
+import Integrations from './Integrations';
 
 // Admin portal shell: /admin/* (App.js protects it to admin accounts)
 const SECTIONS = [
@@ -26,6 +27,7 @@ const SECTIONS = [
   { path: 'sellers', label: 'Sellers', icon: Storefront, element: <Sellers /> },
   { path: 'support', label: 'Support tickets', icon: SupportAgent, element: <SupportTickets /> },
   { path: 'settings', label: 'Store settings', icon: Settings, element: <StoreSettings /> },
+  { path: 'integrations', label: 'Integrations', icon: Extension, element: <Integrations /> },
 ];
 
 const AdminDashboard = () => (

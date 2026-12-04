@@ -1,15 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { createOrder } from '../store/slices/orderSlice';
 import useStoreSettings, { calculateOrderTotals } from '../hooks/useStoreSettings';
+import { CHECKOUT_FLOWS, availablePaymentMethods } from '../utils/paymentMethods';
+
 import { clearCart } from '../store/slices/cartSlice';
-import { createPaymentIntent, confirmPayment, clearPaymentIntent, setStripeClientSecret } from '../store/slices/paymentSlice';
+import { clearPaymentIntent } from '../store/slices/paymentSlice';
 import {
   Box, Container, Typography, TextField, Button, Stepper, Step, StepLabel,
   Paper, Grid, Divider, Alert, CircularProgress, RadioGroup, FormControlLabel,
-  Radio, Card, CardContent, List, ListItem, ListItemText
+  Radio, List, ListItem, ListItemText
 } from '@mui/material';
+
 
 const STEPS = ['Shipping Address', 'Payment Method', 'Order Summary'];
 
@@ -19,8 +22,6 @@ const Checkout = () => {
   const { isAuthenticated } = useSelector((state) => state.auth);
   const { cartItems } = useSelector((state) => state.cart);
   const { loading: orderLoading } = useSelector((state) => state.orders);
-  const { paymentIntent, stripeClientSecret, loading: paymentLoading, error: paymentError } = useSelector((state) => state.payment);
-  const elementsRef = useRef(null);
 
   // Authentication guard
   useEffect(() => {
@@ -35,7 +36,7 @@ const Checkout = () => {
   const [shipping, setShipping] = useState({
     fullName: '', address: '', city: '', state: '', zip: '', country: ''
   });
-  const [paymentMethod, setPaymentMethod] = useState('credit_card');
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [formErrors, setFormErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,7 +47,14 @@ const Checkout = () => {
   // Tax and shipping come from Admin > Store settings
   const storeSettings = useStoreSettings();
   const { shippingCost, tax, total } = calculateOrderTotals(subtotal, storeSettings);
-  const codLimit = Number(storeSettings.payment.cod_maximum_amount) || 0;
+
+  // Payment methods: active in Admin > Integrations, supported by this page, and
+  // within the provider's limits (e.g. the cash-on-delivery maximum)
+  const paymentOptions = availablePaymentMethods(storeSettings, total);
+  const selectedOption = paymentOptions.find((p) => p.provider === paymentMethod);
+  useEffect(() => {
+    if (!selectedOption && paymentOptions.length > 0) setPaymentMethod(paymentOptions[0].provider);
+  }, [selectedOption, paymentOptions]);
 
   // Create payment intent when moving to payment step
   const handleNext = async () => {
@@ -55,19 +63,9 @@ const Checkout = () => {
       return;
     }
     if (activeStep === 0 && !validateShipping()) return;
-    if (activeStep === 1 && paymentMethod === 'credit_card' && !validatePayment()) return;
-
-    // Create payment intent when moving to payment step (step 1) or review step (step 2)
-    if (activeStep === 1 && paymentMethod === 'credit_card') {
-      const result = await dispatch(createPaymentIntent({
-        amount: Math.round(total * 100), // Stripe expects cents
-        currency: 'usd',
-        orderId: `checkout_${Date.now()}`
-      }));
-      if (createPaymentIntent.rejected.match(result)) {
-        setSubmitError(result.payload || 'Failed to initialize payment. Please try again.');
-        return;
-      }
+    if (activeStep === 1 && !selectedOption) {
+      setSubmitError('Choose a payment method.');
+      return;
     }
 
     setActiveStep((prev) => prev + 1);
@@ -80,18 +78,14 @@ const Checkout = () => {
   };
 
   const handleSubmit = async () => {
-    if (!validatePayment()) return;
+    if (!selectedOption) {
+      setSubmitError('Choose a payment method.');
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      // Confirm payment with Stripe if using credit card
-      if (paymentMethod === 'credit_card' && stripeClientSecret) {
-        // In a real implementation, you would use Stripe.js to confirm the payment
-        // For now, we'll simulate successful payment
-        console.log('Payment confirmed with client secret:', stripeClientSecret);
-      }
-
       // Field names match order-service POST /. The server prices the order
       // itself (product prices + store tax/shipping settings), so no totals are sent.
       const orderData = {
@@ -137,19 +131,6 @@ const Checkout = () => {
     if (!shipping.state.trim()) errors.state = 'State is required';
     if (!shipping.zip.trim()) errors.zip = 'ZIP code is required';
     if (!shipping.country.trim()) errors.country = 'Country is required';
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const validatePayment = () => {
-    const errors = {};
-    if (paymentMethod === 'credit_card') {
-      // In a real implementation, validate Stripe Elements instead of raw card details
-      // For now, we'll do basic validation
-      if (!formErrors.number && !formErrors.expiry && !formErrors.cvv && !formErrors.name) {
-        // Stripe Elements handles validation
-      }
-    }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -233,48 +214,21 @@ const Checkout = () => {
             {activeStep === 1 && (
               <Box>
                 <Typography variant="h6" gutterBottom>Payment Method</Typography>
-                <RadioGroup value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} row>
-                  <FormControlLabel value="credit_card" control={<Radio />} label="Credit / Debit Card" />
-                  <FormControlLabel value="paypal" control={<Radio />} label="PayPal" />
-                  {storeSettings.payment.enable_cod && (!codLimit || total <= codLimit) && (
-                    <FormControlLabel value="cod" control={<Radio />} label="Cash on Delivery" />
-                  )}
-                </RadioGroup>
-                {paymentMethod === 'credit_card' && (
-                  <Card variant="outlined" sx={{ mt: 2 }}>
-                    <CardContent>
-                      <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                        Secure payment powered by Stripe
-                      </Typography>
-                      <Box ref={elementsRef} sx={{ mb: 2 }}>
-                        {/* Stripe Elements Card Element would be mounted here */}
-                        <div id="stripe-card-element">
-                          {stripeClientSecret ? (
-                            <Alert severity="success" icon={<Typography>✓</Typography>}>
-                              Payment initialized. Card form would appear here with Stripe.js integration.
-                            </Alert>
-                          ) : (
-                            <Alert severity="info">
-                              Click "Next" on shipping step to initialize payment.
-                            </Alert>
-                          )}
-                        </div>
-                      </Box>
-                      <Typography variant="body2" color="text.secondary">
-                        Your payment information is encrypted and securely processed by Stripe.
-                        We never store your full card details.
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                )}
-                {paymentMethod === 'paypal' && (
-                  <Alert severity="info" sx={{ mt: 2 }}>
-                    You will be redirected to PayPal to complete payment securely.
+                {paymentOptions.length === 0 ? (
+                  <Alert severity="warning">
+                    No payment method is available for this order right now. Please contact us to complete your purchase.
                   </Alert>
+                ) : (
+                  <RadioGroup value={selectedOption ? paymentMethod : ''} onChange={(e) => setPaymentMethod(e.target.value)}>
+                    {paymentOptions.map((p) => (
+                      <FormControlLabel key={p.provider} value={p.provider} control={<Radio />} label={CHECKOUT_FLOWS[p.provider].label} />
+                    ))}
+                  </RadioGroup>
                 )}
-                {paymentMethod === 'cod' && (
+                {paymentMethod === 'cod' && selectedOption && (
                   <Alert severity="info" sx={{ mt: 2 }}>
-                    Pay with cash when your order is delivered.{codLimit ? ` Available for orders up to $${codLimit}.` : ''}
+                    Pay with cash when your order is delivered.
+                    {Number(selectedOption.config?.max_order_amount) ? ` Available for orders up to $${Number(selectedOption.config.max_order_amount)}.` : ''}
                   </Alert>
                 )}
               </Box>
@@ -288,7 +242,7 @@ const Checkout = () => {
                   Shipping to: {shipping.fullName}, {shipping.address}, {shipping.city}, {shipping.state} {shipping.zip}, {shipping.country}
                 </Typography>
                 <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                  Payment: {{ credit_card: 'Credit / Debit Card', paypal: 'PayPal', cod: 'Cash on Delivery' }[paymentMethod] || paymentMethod}
+                  Payment: {CHECKOUT_FLOWS[paymentMethod]?.label || paymentMethod}
                 </Typography>
                 <Divider sx={{ my: 2 }} />
                 <Typography variant="subtitle1" gutterBottom>Order Total: <strong>${total.toFixed(2)}</strong></Typography>

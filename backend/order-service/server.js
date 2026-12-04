@@ -17,6 +17,11 @@ const {
   healthCheckAll,
   ProviderRegistry
 } = require('../shared');
+const integrations = require('../shared/integrations');
+
+// Payment providers whose payment flow the platform completes. A provider must
+// also be turned on in Admin > Integrations to be accepted for an order.
+const ORDERABLE_PAYMENT_PROVIDERS = ['cod'];
 
 const app = express();
 const PORT = process.env.PORT || 3003;
@@ -354,6 +359,19 @@ app.post('/', authenticateToken, async (req, res) => {
     const freeShipping = rates['shipping.enable_free_shipping'] && subtotal >= rates['shipping.free_shipping_min_amount'];
     const shipping_cost = freeShipping || !rates['shipping.enable_flat_rate'] ? 0 : rates['shipping.flat_rate_cost'];
     const total_amount = round2(subtotal + tax_amount + shipping_cost - discount_amount);
+
+    // The payment method must be active in Admin > Integrations and within its limits
+    const activePayments = await integrations.getActive(db, 'payment');
+    const paymentProvider = activePayments.find((p) => p.provider === payment_method);
+    if (!paymentProvider || !ORDERABLE_PAYMENT_PROVIDERS.includes(payment_method)) {
+      return res.status(400).json({ message: 'This payment method is not available. Please choose another.' });
+    }
+    if (payment_method === 'cod') {
+      const limit = Number(paymentProvider.config.max_order_amount) || 0;
+      if (limit && total_amount > limit) {
+        return res.status(400).json({ message: `Cash on delivery is available for orders up to $${limit}.` });
+      }
+    }
 
     // Generate order number
     const order_number = await generateOrderNumber();

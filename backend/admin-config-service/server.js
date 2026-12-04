@@ -18,6 +18,7 @@ const {
   healthCheckAll,
   ProviderRegistry
 } = require('../shared');
+const integrations = require('../shared/integrations');
 
 // Cache integration
 const { CacheManager } = require('@easyshop/cache');
@@ -333,11 +334,79 @@ app.get('/public-settings', async (req, res) => {
         result[section][key] = raw === undefined ? fallback : parseSettingValue(raw, fallback);
       }
     }
+    // Active integrations (payment methods, login buttons, …), public fields only
+    result.integrations = await integrations.getPublicView(db);
     res.set('Cache-Control', 'public, max-age=60');
     res.json(result);
   } catch (error) {
     console.error('Get public settings error:', error);
     res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Integrations (Admin > Integrations): payment, login, email, SMS, shipping,
+// AI, storage and search providers. Secrets are encrypted and never returned.
+// ---------------------------------------------------------------------------
+const sendIntegrationError = (res, error, action) => {
+  if (error instanceof integrations.IntegrationError) {
+    return res.status(error.status).json({ message: error.message });
+  }
+  console.error(`Integrations ${action} error:`, error);
+  return res.status(500).json({ message: 'Internal server error' });
+};
+
+app.get('/integrations/catalog', authenticateToken, requireRole(['admin']), (req, res) => {
+  res.json({ categories: integrations.CATEGORIES });
+});
+
+app.get('/integrations', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    res.json({ integrations: await integrations.listForAdmin(db) });
+  } catch (error) {
+    sendIntegrationError(res, error, 'list');
+  }
+});
+
+app.put('/integrations/:category/:provider', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    const { values, enabled } = req.body || {};
+    if (values !== undefined && (typeof values !== 'object' || Array.isArray(values))) {
+      return res.status(400).json({ message: 'values must be an object' });
+    }
+    if (enabled !== undefined && typeof enabled !== 'boolean') {
+      return res.status(400).json({ message: 'enabled must be true or false' });
+    }
+    await integrations.saveProvider(db, {
+      category: req.params.category,
+      provider: req.params.provider,
+      values: values || {},
+      enabled,
+      userId: req.user.user_id,
+    });
+    const saved = (await integrations.listForAdmin(db))
+      .find((i) => i.category === req.params.category && i.provider === req.params.provider);
+    res.json({ integration: saved });
+  } catch (error) {
+    sendIntegrationError(res, error, 'save');
+  }
+});
+
+app.post('/integrations/:category/:provider/default', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    await integrations.setDefault(db, req.params.category, req.params.provider);
+    res.json({ message: 'Default provider updated' });
+  } catch (error) {
+    sendIntegrationError(res, error, 'set default');
+  }
+});
+
+app.delete('/integrations/:category/:provider', authenticateToken, requireRole(['admin']), async (req, res) => {
+  try {
+    await integrations.removeProvider(db, req.params.category, req.params.provider);
+    res.json({ message: 'Provider removed' });
+  } catch (error) {
+    sendIntegrationError(res, error, 'remove');
   }
 });
 

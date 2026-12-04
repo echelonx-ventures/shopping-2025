@@ -27,10 +27,6 @@ const FIELDS = {
     { key: 'enable_flat_rate', label: 'Flat-rate shipping for other orders', type: 'bool' },
     { key: 'flat_rate_cost', label: 'Flat shipping cost', type: 'money' },
   ],
-  payment: [
-    { key: 'enable_cod', label: 'Offer cash on delivery', type: 'bool' },
-    { key: 'cod_maximum_amount', label: 'Cash on delivery up to', type: 'money', help: '0 means no limit' },
-  ],
   social_media: [
     { key: 'facebook_url', label: 'Facebook page' },
     { key: 'instagram_url', label: 'Instagram' },
@@ -44,7 +40,6 @@ const SECTION_TITLES = {
   site: ['Store details', 'Shown in the footer and on the Contact page'],
   tax: ['Tax', 'Applied at checkout'],
   shipping: ['Shipping', 'Applied at checkout and described in the FAQ'],
-  payment: ['Cash on delivery', 'Card and PayPal keys are set as server secrets, not here'],
   social_media: ['Social links', 'Icons in the footer; empty links are hidden'],
 };
 
@@ -146,7 +141,7 @@ export default function StoreSettings() {
 
   return (
     <>
-      <PageHeader title="Store settings" subtitle="These settings take effect on the store as soon as you save" />
+      <PageHeader title="Store settings" subtitle="These settings take effect on the store as soon as you save. Payment methods, login providers and other services are set up under Integrations." />
       {notice.text && <Alert severity={notice.type} sx={{ mb: 2 }} onClose={() => setNotice({ type: 'info', text: '' })}>{notice.text}</Alert>}
       <LoadState loading={loading && !form} error={error} onRetry={reload} />
       {form && (

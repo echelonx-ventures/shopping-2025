@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { ExpandMore, Email, Phone, LocationOn } from '@mui/icons-material';
 import useStoreSettings from '../hooks/useStoreSettings';
+import { CHECKOUT_FLOWS, availablePaymentMethods } from '../utils/paymentMethods';
 
 // Contact details come from Admin > Store settings (same as the footer)
 const contactDetails = (site) => [
@@ -16,7 +17,13 @@ const contactDetails = (site) => [
 
 // Answers describe what checkout actually does, using the store settings
 const money = (n) => `$${Number(n).toFixed(2).replace(/[.]00$/, '')}`;
-const faq = ({ tax, shipping, payment }) => [
+const faq = (settings) => {
+  const { tax, shipping } = settings;
+  const methods = availablePaymentMethods(settings).map((p) => {
+    const limit = p.provider === 'cod' && Number(p.config?.max_order_amount);
+    return CHECKOUT_FLOWS[p.provider].label.toLowerCase() + (limit ? ` (orders up to ${money(limit)})` : '');
+  });
+  return [
   {
     q: 'How do I create an account?',
     a: 'Choose "Sign Up" at the top of any page, enter your name, email and a password, then log in with the same email and password.',
@@ -36,7 +43,7 @@ const faq = ({ tax, shipping, payment }) => [
   },
   {
     q: 'Which payment methods can I use?',
-    a: `Credit or debit card and PayPal${payment.enable_cod ? `, and cash on delivery${Number(payment.cod_maximum_amount) ? ` for orders up to ${money(payment.cod_maximum_amount)}` : ''}` : ''}.`,
+    a: methods.length ? `We accept ${methods.join(', ')}.` : 'Please contact us to arrange payment.',
   },
   {
     q: 'How do I track my order?',
@@ -46,7 +53,8 @@ const faq = ({ tax, shipping, payment }) => [
     q: 'How do I return an item?',
     a: 'Contact our support team with your order number and they will help you with the return.',
   },
-];
+  ];
+};
 
 const PAGES = {
   about: {

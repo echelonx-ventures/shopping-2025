@@ -18,15 +18,20 @@ export const DEFAULT_STORE_SETTINGS = {
   shop: { enable_registration: true, enable_wishlist: true, enable_reviews: true, show_out_of_stock: true },
   tax: { enable_tax: true, tax_rate: 0.08, display_prices_including_tax: false },
   shipping: { enable_free_shipping: true, free_shipping_min_amount: 100, enable_flat_rate: true, flat_rate_cost: 9.99 },
-  payment: { enable_cod: true, cod_maximum_amount: 500 },
   social_media: { facebook_url: '', twitter_url: '', instagram_url: '', linkedin_url: '', youtube_url: '' },
+  // Active providers from Admin > Integrations, per category (public fields only).
+  // Until loaded: cash on delivery, the store's built-in payment method.
+  integrations: { payment: [{ provider: 'cod', name: 'Cash on delivery', isDefault: true, config: { max_order_amount: 500 } }] },
 };
 
 const merge = (data) => {
   const out = {};
   Object.keys(DEFAULT_STORE_SETTINGS).forEach((section) => {
+    if (section === 'integrations') return;
     out[section] = { ...DEFAULT_STORE_SETTINGS[section], ...((data && data[section]) || {}) };
   });
+  // Integrations are lists per category; the server's view replaces the default entirely
+  out.integrations = (data && data.integrations) || DEFAULT_STORE_SETTINGS.integrations;
   return out;
 };
 
