@@ -298,7 +298,7 @@ const Footer = () => {
             <Grid item xs={12} sm={6} md={2.4}>
               <SectionHeading>Contact</SectionHeading>
               <List disablePadding>
-                <ContactInfo icon={Email} text="support@easyshop.com" />
+                <ContactInfo icon={Email} text="support@echelonxventures.org" />
                 <ContactInfo icon={Phone} text="+1 (555) 123-4567" />
                 <ContactInfo icon={LocationOn} text="123 Commerce St, Digital City, DC 10001" />
                 <ContactInfo icon={AccessTime} text="Mon–Fri: 9 AM – 6 PM" />

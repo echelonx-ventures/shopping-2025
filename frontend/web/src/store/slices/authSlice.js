@@ -63,7 +63,7 @@ export const loadUser = createAsyncThunk(
       return response.data;
     } catch (error) {
       localStorage.removeItem('token');
-      return rejectWithValue(error.response.data.message || 'Token invalid');
+      return rejectWithValue(error.response?.data?.message || 'Token invalid');
     }
   }
 );
@@ -126,7 +126,8 @@ const authSlice = createSlice({
       })
       .addCase(loadUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.user = action.payload;
+        // GET /profile responds with { user: {...} }
+        state.user = action.payload.user || action.payload;
         state.isAuthenticated = true;
       })
       .addCase(loadUser.rejected, (state, action) => {

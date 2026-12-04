@@ -8,7 +8,7 @@ import { ExpandMore, Email, Phone, LocationOn, AccessTime } from '@mui/icons-mat
 
 // Same details the footer shows. Replace both with the real support contacts.
 export const CONTACT_DETAILS = [
-  { icon: Email, label: 'Email', text: 'support@easyshop.com' },
+  { icon: Email, label: 'Email', text: 'support@echelonxventures.org' },
   { icon: Phone, label: 'Phone', text: '+1 (555) 123-4567' },
   { icon: LocationOn, label: 'Address', text: '123 Commerce St, Digital City, DC 10001' },
   { icon: AccessTime, label: 'Hours', text: 'Mon–Fri: 9 AM – 6 PM' },

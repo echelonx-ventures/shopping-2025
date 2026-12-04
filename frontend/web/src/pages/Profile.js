@@ -47,8 +47,8 @@ function PasswordToggle({ show, setShow }) {
 }
 
 function AccountTab({ user, dispatch }) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -62,27 +62,27 @@ function AccountTab({ user, dispatch }) {
 
   useEffect(() => {
     if (user) {
-      setName(user.name || user.fullName || '');
-      setEmail(user.email || '');
-      setPhone(user.phone || user.phoneNumber || '');
+      // user-service returns first_name / last_name (GET /profile, login, register)
+      setFirstName(user.first_name || '');
+      setLastName(user.last_name || '');
+      setPhone(user.phone || '');
     }
   }, [user]);
 
   const validate = useCallback(() => {
     const errs = {};
-    if (!name.trim()) errs.name = 'Name is required';
-    if (!email.trim()) errs.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Invalid email format';
+    if (!firstName.trim()) errs.firstName = 'First name is required';
+    if (!lastName.trim()) errs.lastName = 'Last name is required';
     const changingPassword = currentPassword || newPassword || confirmPassword;
     if (changingPassword) {
       if (!currentPassword) errs.currentPassword = 'Current password is required';
       if (!newPassword) errs.newPassword = 'New password is required';
-      else if (newPassword.length < 6) errs.newPassword = 'Password must be at least 6 characters';
+      else if (newPassword.length < 8) errs.newPassword = 'Password must be at least 8 characters';
       if (newPassword !== confirmPassword) errs.confirmPassword = 'Passwords do not match';
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
-  }, [name, email, currentPassword, newPassword, confirmPassword]);
+  }, [firstName, lastName, currentPassword, newPassword, confirmPassword]);
 
   const handleSave = async () => {
     if (!validate()) return;
@@ -91,11 +91,18 @@ function AccountTab({ user, dispatch }) {
     try {
       const token = localStorage.getItem('token');
       const headers = { headers: { Authorization: `Bearer ${token}` } };
-      await userApi.put('/profile/update', { name, email, phone }, headers);
+      await userApi.put('/profile', {
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        phone: phone.trim(),
+      }, headers);
       if (currentPassword || newPassword || confirmPassword) {
-        await userApi.put('/profile/change-password', { currentPassword, newPassword }, headers);
+        await userApi.post('/change-password', {
+          current_password: currentPassword,
+          new_password: newPassword,
+        }, headers);
       }
-      await dispatch(loadUser().unwrap());
+      await dispatch(loadUser()).unwrap();
       setMessage({ type: 'success', text: 'Profile updated successfully!' });
       setCurrentPassword('');
       setNewPassword('');
@@ -107,10 +114,11 @@ function AccountTab({ user, dispatch }) {
     }
   };
 
-  const getInitial = () => (user?.name || user?.email || '?').charAt(0).toUpperCase();
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
+  const getInitial = () => (user?.first_name || user?.email || '?').charAt(0).toUpperCase();
 
   const avatarContent = user?.avatarUrl
-    ? <img src={user.avatarUrl} alt={user.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
+    ? <img src={user.avatarUrl} alt={fullName} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
     : getInitial();
 
   const saveIcon = saving ? <CircularProgress size={20} color="inherit" /> : <SaveIcon />;
@@ -122,7 +130,7 @@ function AccountTab({ user, dispatch }) {
           {avatarContent}
         </Avatar>
         <Box>
-          <Typography variant="h5" fontWeight="bold">{user?.name || 'User'}</Typography>
+          <Typography variant="h5" fontWeight="bold">{fullName || user?.email || 'My account'}</Typography>
           <Typography color="text.secondary">{user?.email}</Typography>
           <Chip label={user?.user_type || 'Customer'} color="primary" variant="outlined" size="small" sx={{ mt: 1 }} />
         </Box>
@@ -138,11 +146,14 @@ function AccountTab({ user, dispatch }) {
             <Typography variant="h6" gutterBottom>Personal Information</Typography>
             <Divider sx={{ mb: 3 }} />
             <Grid container spacing={2}>
-              <Grid item xs={12}>
-                <TextField fullWidth label="Full Name" value={name} onChange={(e) => setName(e.target.value)} error={!!errors.name} helperText={errors.name} />
+              <Grid item xs={12} sm={6}>
+                <TextField fullWidth label="First Name" value={firstName} onChange={(e) => setFirstName(e.target.value)} error={!!errors.firstName} helperText={errors.firstName} />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField fullWidth label="Last Name" value={lastName} onChange={(e) => setLastName(e.target.value)} error={!!errors.lastName} helperText={errors.lastName} />
               </Grid>
               <Grid item xs={12}>
-                <TextField fullWidth label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={!!errors.email} helperText={errors.email} />
+                <TextField fullWidth label="Email" type="email" value={user?.email || ''} disabled helperText="Your email address can't be changed here" />
               </Grid>
               <Grid item xs={12}>
                 <TextField fullWidth label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
@@ -480,6 +491,14 @@ const Profile = () => {
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const [activeTab, setActiveTab] = useState(0);
+
+  // The stored user comes from the login/sign-up response, which omits fields
+  // such as phone; fetch the full profile when the page opens.
+  useEffect(() => {
+    if (isAuthenticated) {
+      dispatch(loadUser());
+    }
+  }, [isAuthenticated, dispatch]);
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
