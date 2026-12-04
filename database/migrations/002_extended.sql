@@ -7,17 +7,16 @@ START TRANSACTION;
 -- PART 1: Additional Indexes
 -- =====================================================
 
-ALTER TABLE products ADD INDEX IF NOT EXISTS idx_created_at (created_at);
-ALTER TABLE products ADD INDEX IF NOT EXISTS idx_is_featured (is_featured);
-ALTER TABLE products ADD INDEX IF NOT EXISTS idx_brand (brand);
-ALTER TABLE products ADD INDEX IF NOT EXISTS idx_category_seller (category_id, seller_id);
+ALTER TABLE products ADD INDEX idx_created_at (created_at);
+ALTER TABLE products ADD INDEX idx_is_featured (is_featured);
+ALTER TABLE products ADD INDEX idx_brand (brand);
+ALTER TABLE products ADD INDEX idx_category_seller (category_id, seller_id);
 
-ALTER TABLE orders ADD INDEX IF NOT EXISTS idx_created_at (created_at);
-ALTER TABLE orders ADD INDEX IF NOT EXISTS idx_user_status (user_id, order_status);
-ALTER TABLE orders ADD INDEX IF NOT EXISTS idx_payment_method (payment_method);
+ALTER TABLE orders ADD INDEX idx_user_status (user_id, order_status);
+ALTER TABLE orders ADD INDEX idx_payment_method (payment_method);
 
-ALTER TABLE users ADD INDEX IF NOT EXISTS idx_created_at (created_at);
-ALTER TABLE users ADD INDEX IF NOT EXISTS idx_name (first_name, last_name);
+ALTER TABLE users ADD INDEX idx_created_at (created_at);
+ALTER TABLE users ADD INDEX idx_name (first_name, last_name);
 
 -- =====================================================
 -- PART 2: Triggers for Product Rating Updates

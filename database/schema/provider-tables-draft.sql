@@ -1,3 +1,10 @@
+-- NOT APPLIED. Moved out of database/migrations/ (was 004_provider_tables.sql).
+-- This is an alternative provider-table design that conflicts with
+-- migrations/003_provider_configs.sql: both create `provider_configs` with
+-- different columns, and 003's design is the one admin-config-service queries.
+-- Nothing in the code uses provider_types / provider_secrets / provider_usage_logs.
+-- To adopt it, write a new migration that renames or migrates 003's table first.
+
 -- Migration 003: Provider tables for external integrations
 -- Tables for provider types, configurations, and encrypted secrets
 

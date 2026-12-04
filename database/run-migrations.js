@@ -106,12 +106,17 @@ function splitStatements(sql) {
     statements.push(remaining);
   }
 
-  return statements.filter((s) => {
-    const clean = s.trim();
-    // Filter out empty statements, pure comments, and START TRANSACTION / COMMIT
-    // (those are part of the file, not individual statements)
-    return clean.length > 0 && !/^--/.test(clean);
-  });
+  // Drop full-line "--" comments from each statement, then drop statements that
+  // were only comments. (Filtering on "starts with --" used to discard every
+  // statement preceded by a comment line, e.g. "-- 1. Users\nCREATE TABLE ...",
+  // so 001_initial.sql created nothing yet was recorded as applied.)
+  return statements
+    .map((s) => s
+      .split('\n')
+      .filter((l) => !/^\s*--/.test(l))
+      .join('\n')
+      .trim())
+    .filter((s) => s.length > 0);
 }
 
 // ---------------------------------------------------------------------------

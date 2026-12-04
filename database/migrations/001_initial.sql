@@ -748,7 +748,6 @@ CREATE TABLE product_comparisons (
     FOREIGN KEY (user_id) REFERENCES users(user_id),
     FOREIGN KEY (prod_id) REFERENCES products(prod_id),
     INDEX idx_user_id (user_id),
-    INDEX idx_session_id (session_id),
     INDEX idx_prod_id (prod_id)
 );
 

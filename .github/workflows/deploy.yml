@@ -328,12 +328,14 @@ jobs:
       run: |
         echo "COMPOSE_B64=$(base64 -w0 docker-compose.prod.yml)" >> "$GITHUB_ENV"
         echo "NGINX_SITE_B64=$(base64 -w0 deployment/nginx/easyshop-site.conf)" >> "$GITHUB_ENV"
+        echo "DB_MIGRATIONS_B64=$(tar czf - database/run-migrations.js database/migrations | base64 -w0)" >> "$GITHUB_ENV"
 
     - name: Deploy to Production Server (OCI Always Free)
       uses: appleboy/ssh-action@v1
       env:
         COMPOSE_B64: ${{ env.COMPOSE_B64 }}
         NGINX_SITE_B64: ${{ env.NGINX_SITE_B64 }}
+        DB_MIGRATIONS_B64: ${{ env.DB_MIGRATIONS_B64 }}
         LETSENCRYPT_EMAIL: ${{ secrets.LETSENCRYPT_EMAIL }}
         GHCR_USER: ${{ github.actor }}
         GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -389,7 +391,7 @@ jobs:
         username: ${{ secrets.PROD_USER }}
         key: ${{ secrets.PROD_SSH_KEY }}
         command_timeout: 45m  # 1/8-OCPU micro: pulling and starting 16 images is slow
-        envs: COMPOSE_B64,NGINX_SITE_B64,LETSENCRYPT_EMAIL,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
+        envs: COMPOSE_B64,NGINX_SITE_B64,DB_MIGRATIONS_B64,LETSENCRYPT_EMAIL,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
         script: |
           set -e
           mkdir -p "$HOME/easyshop"
@@ -410,6 +412,10 @@ jobs:
             # Tune MySQL for 1 GB RAM (defaults use ~400 MB; it was OOM-killed)
             grep -q 'performance-schema=OFF' docker-compose.db.yml || \
               sed -i 's/--max-connections=500/--max-connections=150 --performance-schema=OFF --innodb-buffer-pool-size=64M --key-buffer-size=8M --table-open-cache=400/' docker-compose.db.yml
+            # No binary log: single server, no replicas; with it on, the non-root app
+            # user can't create the triggers/functions in the migrations
+            grep -q 'skip-log-bin' docker-compose.db.yml || \
+              sed -i 's/--table-open-cache=400/--table-open-cache=400 --skip-log-bin/' docker-compose.db.yml
             $DC -p easyshop-db -f docker-compose.db.yml up -d
             for i in $(seq 1 60); do
               [ "$(docker inspect -f '{{.State.Health.Status}}' easyshop_mysql 2>/dev/null)" = "healthy" ] && break
@@ -437,6 +443,17 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           $DC -p easyshop -f docker-compose.prod.yml pull
           docker logout ghcr.io
+
+          # Database migrations (database/run-migrations.js skips ones already applied).
+          # Runs in this release's api-gateway image, which has the mysql2 driver.
+          rm -rf ./db-migrate && mkdir -p ./db-migrate
+          printf '%s' "$DB_MIGRATIONS_B64" | base64 -d | tar xzf - -C ./db-migrate
+          chmod -R a+rX ./db-migrate   # no secrets here; readable by the container user
+          docker run --rm --network easyshop-db_default \
+            -v "$PWD/db-migrate/database:/migrate:ro" \
+            -e DB_HOST=easyshop_mysql -e DB_PORT=3306 -e DB_NAME -e DB_USER -e DB_PASSWORD \
+            -e NODE_PATH=/app/api-gateway/node_modules \
+            --entrypoint node "$IMAGE_PREFIX/api-gateway:$IMAGE_TAG" /migrate/run-migrations.js
 
           # Create containers and easyshop-network first, attach the DB containers so
           # services can reach them by name, then start everything.
