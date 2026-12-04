@@ -20,20 +20,21 @@ const BASE_URLS = {
     config: 'http://localhost:3006'
   },
   production: {
-    // All production traffic goes through API Gateway
-    apiGateway: 'https://api.easyshop.echelonxventures.org',
-    user: 'https://api.easyshop.echelonxventures.org',
-    product: 'https://api.easyshop.echelonxventures.org',
-    order: 'https://api.easyshop.echelonxventures.org',
-    payment: 'https://api.easyshop.echelonxventures.org',
-    notification: 'https://api.easyshop.echelonxventures.org',
-    adminSeller: 'https://api.easyshop.echelonxventures.org',
-    reviews: 'https://api.easyshop.echelonxventures.org',
-    currency: 'https://api.easyshop.echelonxventures.org',
-    language: 'https://api.easyshop.echelonxventures.org',
-    loyalty: 'https://api.easyshop.echelonxventures.org',
-    ai: 'https://api.easyshop.echelonxventures.org',
-    config: 'https://api.easyshop.echelonxventures.org'
+    // Same-origin: the site's nginx sends /api/ to the API gateway, which routes
+    // /api/<service>/... to each service. No cross-origin (CORS) requests.
+    apiGateway: '/api',
+    user: '/api/user',
+    product: '/api/product',
+    order: '/api/order',
+    payment: '/api/payment',
+    notification: '/api/notification',
+    adminSeller: '/api/admin',
+    reviews: '/api/reviews',
+    currency: '/api/currency',
+    language: '/api/language',
+    loyalty: '/api/loyalty',
+    ai: '/api/ai',
+    config: '/api/config'
   }
 };
 

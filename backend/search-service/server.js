@@ -65,7 +65,9 @@ const corsOptions = {
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      callback(new Error('Not allowed by CORS'));
+      // Unlisted origin: send no CORS headers (browsers then block cross-site
+      // reads) instead of failing the request, so same-origin requests still work
+      callback(null, false);
     }
   },
   credentials: true

@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 // Base API URLs for EasyShop Platform
-const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'https://api.easyshop.echelonxventures.org';
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || '/api';
 const FRONTEND_URL = process.env.REACT_APP_FRONTEND_URL || 'https://easyshop.echelonxventures.org';
 
 // Create axios instances for each service

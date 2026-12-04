@@ -3,7 +3,7 @@
 // Domain: api.easyshop.echelonxventures.org
 
 const express = require('express');
-const { createProxyMiddleware } = require('http-proxy-middleware');
+const { createProxyMiddleware, fixRequestBody } = require('http-proxy-middleware');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -32,7 +32,9 @@ const corsOptions = {
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      callback(new Error('Not allowed by CORS'));
+      // Unlisted origin: send no CORS headers (browsers then block cross-site
+      // reads) instead of failing the request, so same-origin requests still work
+      callback(null, false);
     }
   },
   credentials: true
@@ -95,11 +97,14 @@ const userProxy = createProxyMiddleware({
   target: SERVICES.user,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/user': '/', // Remove /api/user prefix, send to root of user service
+    '^/api/user': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     // Add security headers to responses
@@ -113,11 +118,14 @@ const productProxy = createProxyMiddleware({
   target: SERVICES.product,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/product': '/',
+    '^/api/product': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -130,11 +138,14 @@ const orderProxy = createProxyMiddleware({
   target: SERVICES.order,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/order': '/',
+    '^/api/order': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -147,11 +158,14 @@ const paymentProxy = createProxyMiddleware({
   target: SERVICES.payment,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/payment': '/',
+    '^/api/payment': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -164,11 +178,14 @@ const notificationProxy = createProxyMiddleware({
   target: SERVICES.notification,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/notification': '/',
+    '^/api/notification': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -181,11 +198,14 @@ const adminConfigProxy = createProxyMiddleware({
   target: SERVICES.admin,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/config': '/',
+    '^/api/config': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -198,11 +218,14 @@ const reviewsProxy = createProxyMiddleware({
   target: SERVICES.reviews,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/reviews': '/',
+    '^/api/reviews': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -215,11 +238,14 @@ const currencyProxy = createProxyMiddleware({
   target: SERVICES.currency,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/currency': '/',
+    '^/api/currency': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -232,11 +258,14 @@ const languageProxy = createProxyMiddleware({
   target: SERVICES.language,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/language': '/',
+    '^/api/language': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -249,11 +278,14 @@ const loyaltyProxy = createProxyMiddleware({
   target: SERVICES.loyalty,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/loyalty': '/',
+    '^/api/loyalty': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -266,11 +298,14 @@ const aiProxy = createProxyMiddleware({
   target: SERVICES.ai,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/ai': '/',
+    '^/api/ai': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';
@@ -283,11 +318,14 @@ const adminSellerProxy = createProxyMiddleware({
   target: SERVICES.adminSeller,
   changeOrigin: true,
   pathRewrite: {
-    '^/api/admin': '/',
+    '^/api/admin': '',
   },
   onProxyReq: (proxyReq, req, res) => {
     proxyReq.setHeader('x-forwarded-host', req.headers.host);
     proxyReq.setHeader('x-forwarded-for', req.connection.remoteAddress);
+    // express.json() above already read the body; re-send it to the service.
+    // Must come last: it writes the body, after which headers can't change.
+    fixRequestBody(proxyReq, req);
   },
   onProxyRes: (proxyRes, req, res) => {
     proxyRes.headers['X-Frame-Options'] = 'DENY';

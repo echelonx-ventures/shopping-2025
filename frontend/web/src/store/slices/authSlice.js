@@ -8,9 +8,14 @@ export const registerUser = createAsyncThunk(
   async ({ userData }, { rejectWithValue }) => {
     try {
       const response = await axios.post(`${process.env.REACT_APP_API_BASE_URL}/user/register`, userData);
+      // Registration logs the user in (the reducer marks them authenticated), so
+      // store the token where the API clients read it, as loginUser does.
+      if (response.data.token) {
+        localStorage.setItem('token', response.data.token);
+      }
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data.message || 'Registration failed');
+      return rejectWithValue(error.response?.data?.message || 'Registration failed');
     }
   }
 );
@@ -27,7 +32,7 @@ export const loginUser = createAsyncThunk(
       localStorage.setItem('token', response.data.token);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data.message || 'Login failed');
+      return rejectWithValue(error.response?.data?.message || 'Login failed');
     }
   }
 );

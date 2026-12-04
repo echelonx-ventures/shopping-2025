@@ -260,7 +260,8 @@ jobs:
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
         build-args: |
-          REACT_APP_API_BASE_URL=${{ secrets.API_BASE_URL || 'https://api.easyshop.echelonxventures.org' }}
+          # Same-origin API: the site's nginx proxies /api/ to the gateway (no CORS)
+          REACT_APP_API_BASE_URL=/api
           REACT_APP_FRONTEND_URL=${{ secrets.FRONTEND_URL || 'https://easyshop.echelonxventures.org' }}
         cache-from: type=gha
         cache-to: type=gha,mode=max

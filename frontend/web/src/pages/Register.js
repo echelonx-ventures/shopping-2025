@@ -27,7 +27,8 @@ const Register = () => {
     const result = await dispatch(registerUser({ userData: formData }));
     
     if (registerUser.fulfilled.match(result)) {
-      navigate('/login');
+      // The new account is already logged in
+      navigate('/');
     }
   };
 
