@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
@@ -25,6 +25,9 @@ import Register from './pages/Register';
 import AdminDashboard from './pages/admin/Dashboard';
 import SellerDashboard from './pages/seller/Dashboard';
 import NotFound from './pages/NotFound';
+import Wishlist from './pages/Wishlist';
+import OrderSuccess from './pages/OrderSuccess';
+import InfoPage from './pages/InfoPage';
 
 // Import store
 import { store, persistor } from './store/store';
@@ -74,10 +77,32 @@ function App() {
                       <Profile />
                     </ProtectedRoute>
                   } />
+                  <Route path="/order-success/:orderId" element={
+                    <ProtectedRoute>
+                      <OrderSuccess />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/track-order" element={<Navigate to="/orders" replace />} />
+                  <Route path="/wishlist" element={
+                    <ProtectedRoute>
+                      <Wishlist />
+                    </ProtectedRoute>
+                  } />
+                  <Route path="/loyalty" element={
+                    <ProtectedRoute>
+                      <Loyalty />
+                    </ProtectedRoute>
+                  } />
 
                   {/* Authentication Routes */}
                   <Route path="/login" element={<Login />} />
                   <Route path="/register" element={<Register />} />
+                  <Route path="/signup" element={<Navigate to="/register" replace />} />
+
+                  {/* Information pages (navbar and footer links) */}
+                  {['about', 'contact', 'faq', 'shipping', 'returns', 'privacy', 'terms'].map((page) => (
+                    <Route key={page} path={`/${page}`} element={<InfoPage page={page} />} />
+                  ))}
 
                   {/* Admin/Seller Protected Routes */}
                   <Route path="/admin/*" element={

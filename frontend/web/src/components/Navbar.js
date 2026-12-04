@@ -404,7 +404,7 @@ const Navbar = () => {
             <Button color="inherit" component={Link} to="/login">
               Login
             </Button>
-            <Button color="inherit" variant="outlined" component={Link} to="/signup" sx={{ borderColor: 'rgba(255,255,255,0.5)' }}>
+            <Button color="inherit" variant="outlined" component={Link} to="/register" sx={{ borderColor: 'rgba(255,255,255,0.5)' }}>
               Sign Up
             </Button>
           </Box>
