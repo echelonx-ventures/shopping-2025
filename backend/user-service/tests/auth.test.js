@@ -2,6 +2,13 @@
  * Tests for User Service Auth Endpoints (Traditional Email/Password)
  */
 
+jest.mock('../../shared/notify', () => ({
+  sendPlatformEmail: jest.fn(async () => ({ sent: true })),
+  escapeHtml: (v) => String(v),
+}));
+const notify = require('../../shared/notify');
+const crypto = require('crypto');
+const fingerprint = (hash) => crypto.createHash('sha256').update(String(hash)).digest('hex').slice(0, 16);
 const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -224,17 +231,33 @@ describe('User Service - Auth Endpoints', () => {
       expect(response.status).toBe(200);
       expect(response.body.message).toContain('reset link has been sent');
     });
+
+    it('emails the reset link and never returns the token', async () => {
+      notify.sendPlatformEmail.mockClear();
+      mockPool.execute.mockResolvedValueOnce([[{ user_id: 1, first_name: 'Test', password_hash: 'hash-1' }], []]);
+      const response = await request(app).post('/forgot-password').send({ email: 'test@example.com' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.resetToken).toBeUndefined();
+      expect(JSON.stringify(response.body)).not.toMatch(/eyJ/); // no JWT anywhere in the response
+      expect(notify.sendPlatformEmail).toHaveBeenCalledWith(expect.objectContaining({
+        to: 'test@example.com',
+        html: expect.stringContaining('/reset-password?token='),
+      }));
+    });
   });
 
   describe('POST /reset-password', () => {
     it('should reset password with valid token', async () => {
       const resetToken = jwt.sign(
-        { user_id: 1, email: 'test@example.com', type: 'password_reset' },
+        { user_id: 1, email: 'test@example.com', type: 'password_reset', pwv: fingerprint('hash-1') },
         'fallback_secret_key',
         { expiresIn: '1h' }
       );
 
-      mockPool.execute.mockResolvedValue([{ affectedRows: 1 }, []]);
+      mockPool.execute
+        .mockResolvedValueOnce([[{ password_hash: 'hash-1' }], []]) // current password hash
+        .mockResolvedValue([{ affectedRows: 1 }, []]);
 
       const response = await request(app)
         .post('/reset-password')
@@ -242,6 +265,19 @@ describe('User Service - Auth Endpoints', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.message).toBe('Password reset successful');
+    });
+
+    it('rejects a reset link that was already used (password changed since)', async () => {
+      const resetToken = jwt.sign(
+        { user_id: 1, email: 'test@example.com', type: 'password_reset', pwv: fingerprint('old-hash') },
+        'fallback_secret_key',
+        { expiresIn: '1h' }
+      );
+      mockPool.execute.mockResolvedValueOnce([[{ password_hash: 'new-hash' }], []]);
+
+      const response = await request(app).post('/reset-password').send({ token: resetToken, password: 'newpassword123' });
+      expect(response.status).toBe(400);
+      expect(response.body.message).toMatch(/already been used/);
     });
 
     it('should return 400 for invalid token', async () => {

@@ -27,6 +27,13 @@ const {
   ProviderRegistry
 } = require('../shared/providers/ServiceProviderInit');
 
+const { sendPlatformEmail, escapeHtml } = require('../shared/notify');
+const crypto = require('crypto');
+
+// Reset links are single-use: the token carries a fingerprint of the password
+// hash it was issued for, so it stops working once the password changes.
+const passwordFingerprint = (hash) => crypto.createHash('sha256').update(String(hash || '')).digest('hex').slice(0, 16);
+
 const app = express();
 const PORT = process.env.PORT || 3001;
 const SERVICE_NAME = 'user-service';
@@ -511,7 +518,7 @@ app.post('/forgot-password', async (req, res) => {
     }
 
     const [users] = await pool.execute(
-      'SELECT user_id FROM users WHERE email = ? AND is_active = TRUE',
+      'SELECT user_id, first_name, password_hash FROM users WHERE email = ? AND is_active = TRUE',
       [email]
     );
 
@@ -522,17 +529,31 @@ app.post('/forgot-password', async (req, res) => {
 
     const user = users[0];
 
-    // Generate reset token
+    // Generate reset token (valid 1 hour, single-use via the password fingerprint)
     const resetToken = jwt.sign(
-      { user_id: user.user_id, email, type: 'password_reset' },
+      { user_id: user.user_id, email, type: 'password_reset', pwv: passwordFingerprint(user.password_hash) },
       process.env.JWT_SECRET || 'fallback_secret_key',
       { expiresIn: '1h' }
     );
 
-    // In production, send resetToken via email
-    console.log(`Password reset token for ${email}: ${resetToken}`);
+    // The token is only ever sent to the account's email address: never in this
+    // response and never in logs (either would let anyone take over the account).
+    const siteUrl = (process.env.FRONTEND_URL || 'https://easyshop.echelonxventures.org').replace(/\/$/, '');
+    const link = `${siteUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+    const name = escapeHtml(user.first_name || 'there');
+    const result = await sendPlatformEmail({
+      service: 'user-service',
+      to: email,
+      subject: 'Reset your EasyShop password',
+      html: `<p>Hi ${name},</p><p>We received a request to reset your password. This link works once and expires in 1 hour:</p>`
+        + `<p><a href="${link}">Reset my password</a></p><p>If you didn't ask for this, you can ignore this email.</p>`,
+      text: `Hi ${user.first_name || 'there'},\n\nReset your password (works once, expires in 1 hour):\n${link}\n\nIf you didn't ask for this, ignore this email.`,
+    });
+    if (!result.sent) {
+      console.error(`Password reset email for user ${user.user_id} could not be sent: ${result.error}`);
+    }
 
-    res.json({ message: 'If the email exists, a reset link has been sent', resetToken }); // Remove resetToken in production
+    res.json({ message: 'If the email exists, a reset link has been sent' });
   } catch (error) {
     console.error('Forgot password error:', error);
     res.status(500).json({ message: 'Failed to process request' });
@@ -562,6 +583,11 @@ app.post('/reset-password', async (req, res) => {
 
     if (decoded.type !== 'password_reset') {
       return res.status(400).json({ message: 'Invalid token type' });
+    }
+
+    const [owners] = await pool.execute('SELECT password_hash FROM users WHERE user_id = ? AND is_active = TRUE', [decoded.user_id]);
+    if (owners.length === 0 || decoded.pwv !== passwordFingerprint(owners[0].password_hash)) {
+      return res.status(400).json({ message: 'This reset link has already been used or is no longer valid. Request a new one.' });
     }
 
     // Hash new password
