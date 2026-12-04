@@ -40,6 +40,20 @@ services:
       - REDIS_PORT=${REDIS_PORT}
       - RATE_LIMIT_WINDOW_MS=900000
       - RATE_LIMIT_MAX_REQUESTS=100
+      # Containers reach each other by service name; the gateway's defaults
+      # (http://localhost:<port>) point back at the gateway container itself.
+      - USER_SERVICE_URL=http://user-service:3001
+      - PRODUCT_SERVICE_URL=http://product-service:3002
+      - ORDER_SERVICE_URL=http://order-service:3003
+      - PAYMENT_SERVICE_URL=http://payment-service:3004
+      - NOTIFICATION_SERVICE_URL=http://notification-service:3005
+      - ADMIN_CONFIG_SERVICE_URL=http://admin-config-service:3006
+      - REVIEWS_SERVICE_URL=http://reviews-service:3007
+      - CURRENCY_SERVICE_URL=http://currency-service:3008
+      - LANGUAGE_SERVICE_URL=http://language-service:3009
+      - LOYALTY_SERVICE_URL=http://loyalty-service:3010
+      - ADMIN_SELLER_SERVICE_URL=http://admin-seller-service:3011
+      - AI_SERVICE_URL=http://ai-service:8000
     ports:
       - "127.0.0.1:3000:3000"
     extra_hosts:
