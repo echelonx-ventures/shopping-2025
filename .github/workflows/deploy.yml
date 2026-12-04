@@ -334,6 +334,7 @@ jobs:
       env:
         COMPOSE_B64: ${{ env.COMPOSE_B64 }}
         NGINX_SITE_B64: ${{ env.NGINX_SITE_B64 }}
+        LETSENCRYPT_EMAIL: ${{ secrets.LETSENCRYPT_EMAIL }}
         GHCR_USER: ${{ github.actor }}
         GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         IMAGE_PREFIX: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
@@ -388,7 +389,7 @@ jobs:
         username: ${{ secrets.PROD_USER }}
         key: ${{ secrets.PROD_SSH_KEY }}
         command_timeout: 45m  # 1/8-OCPU micro: pulling and starting 16 images is slow
-        envs: COMPOSE_B64,NGINX_SITE_B64,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
+        envs: COMPOSE_B64,NGINX_SITE_B64,LETSENCRYPT_EMAIL,GHCR_USER,GHCR_TOKEN,IMAGE_PREFIX,IMAGE_TAG,DB_HOST,DB_PORT,DB_NAME,DB_USER,DB_PASSWORD,REDIS_HOST,REDIS_PORT,REDIS_PASSWORD,JWT_SECRET,STRIPE_SECRET_KEY,STRIPE_PUBLISHABLE_KEY,STRIPE_WEBHOOK_SECRET,PAYPAL_CLIENT_ID,PAYPAL_SECRET,PAYPAL_WEBHOOK_ID,EMAIL_HOST,EMAIL_PORT,EMAIL_USER,EMAIL_PASS,EMAIL_FROM,TWILIO_ACCOUNT_SID,TWILIO_AUTH_TOKEN,TWILIO_PHONE_NUMBER,FCM_SERVER_KEY,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,FACEBOOK_APP_ID,FACEBOOK_APP_SECRET,EXCHANGE_RATE_API_KEY,FEDEX_API_KEY,FEDEX_API_SECRET,FEDEX_ACCOUNT_NUMBER,UPS_CLIENT_ID,UPS_CLIENT_SECRET,UPS_ACCOUNT_NUMBER,DHL_API_KEY,DHL_API_SECRET,DHL_ACCOUNT_NUMBER,ELASTICSEARCH_NODE,MEILISEARCH_HOST,MEILISEARCH_API_KEY,OPENAI_API_KEY
         script: |
           set -e
           mkdir -p "$HOME/easyshop"
@@ -475,6 +476,23 @@ jobs:
           fi
           sudo -n nginx -t
           sudo -n systemctl reload nginx
+
+          # HTTPS via Let's Encrypt, once: needs both names to resolve to this server.
+          # certbot edits the site in place (HTTP -> HTTPS redirect); certbot.timer renews.
+          if [ -n "$LETSENCRYPT_EMAIL" ] && ! sudo -n grep -q 'managed by Certbot' "$SITE"; then
+            MYIP=$(curl -s -m 10 https://api.ipify.org || true)
+            DNS_OK=1
+            for h in easyshop.echelonxventures.org api.easyshop.echelonxventures.org; do
+              [ -n "$MYIP" ] && getent hosts "$h" | grep -q "^$MYIP " || DNS_OK=""
+            done
+            if [ -n "$DNS_OK" ]; then
+              sudo -n certbot --nginx --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect \
+                -d easyshop.echelonxventures.org -d api.easyshop.echelonxventures.org \
+                || echo "certbot failed; HTTP still works, will retry on next deploy"
+            else
+              echo "certbot skipped: DNS for the site names does not point at $MYIP yet"
+            fi
+          fi
           echo "nginx: http://127.0.0.1/ -> $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/), /api/ -> gateway $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/api/product/)"
 
           docker image prune -f >/dev/null || true
