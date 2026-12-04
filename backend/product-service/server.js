@@ -246,26 +246,28 @@ app.get('/', async (req, res) => {
       (SELECT image_url FROM product_images WHERE prod_id = p.prod_id AND is_primary = TRUE LIMIT 1) as primary_image
       FROM products p LEFT JOIN categories c ON p.category_id = c.cat_id WHERE ${activeFilter}`;
     const params = [];
+    // Filter conditions, shared by the list query and its count query
+    let filterSql = '';
 
     // Add category filter
     if (category_id) {
-      query += ' AND p.category_id = ?';
+      filterSql += ' AND p.category_id = ?';
       params.push(category_id);
     }
 
     // Add price range filter
     if (min_price) {
-      query += ' AND p.price >= ?';
+      filterSql += ' AND p.price >= ?';
       params.push(parseFloat(min_price));
     }
     if (max_price) {
-      query += ' AND p.price <= ?';
+      filterSql += ' AND p.price <= ?';
       params.push(parseFloat(max_price));
     }
 
     // Add search filter
     if (search) {
-      query += ' AND (p.name LIKE ? OR p.description LIKE ? OR p.short_description LIKE ?)';
+      filterSql += ' AND (p.name LIKE ? OR p.description LIKE ? OR p.short_description LIKE ?)';
       const searchTerm = `%${search}%`;
       params.push(searchTerm, searchTerm, searchTerm);
     }
@@ -281,6 +283,7 @@ app.get('/', async (req, res) => {
       return res.status(400).json({ message: 'Invalid order value' });
     }
 
+    query += filterSql;
     query += ` ORDER BY p.${sort_by} ${order}`;
 
     // Add pagination
@@ -291,7 +294,7 @@ app.get('/', async (req, res) => {
     const products = await db.queryAll(query, params);
 
     // Get total count for pagination
-    let countQuery = `SELECT COUNT(*) as total FROM products p WHERE ${activeFilter}`;
+    let countQuery = `SELECT COUNT(*) as total FROM products p WHERE ${activeFilter}${filterSql}`;
     const countParams = [...params.slice(0, params.length - 2)]; // Remove limit and offset params
     const countResult = await db.queryOne(countQuery, countParams);
     const total = countResult.total;

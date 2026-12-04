@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { fetchFeaturedProducts } from '../store/slices/productSlice';
 import { aiApi } from '../services/api';
+import { fixed, effectivePrice } from '../utils/format';
 
 const Home = () => {
   const dispatch = useDispatch();
@@ -87,7 +88,7 @@ const Home = () => {
                       color="text.secondary"
                       gutterBottom
                     >
-                      ${rec.sale_price?.toFixed(2) || rec.price?.toFixed(2)}
+                      ${fixed(effectivePrice(rec))}
                     </Typography>
                     {rec.reason && (
                       <Typography variant="caption" color="primary">
@@ -128,7 +129,7 @@ const Home = () => {
                       {product.name}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      ${product.price?.toFixed(2)}
+                      ${fixed(effectivePrice(product))}
                     </Typography>
                   </CardContent>
                   <CardActions>

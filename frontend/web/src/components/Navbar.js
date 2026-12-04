@@ -15,6 +15,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logoutUser } from '../store/slices/authSlice';
 import { productApi, loyaltyApi } from '../services/api';
+import { fixed, effectivePrice } from '../utils/format';
 
 // Simple debounce utility (inline, since lodash is not installed)
 const debounce = (fn, delay) => {
@@ -268,7 +269,7 @@ const Navbar = () => {
                     </ListItemAvatar>
                     <ListItemText
                       primary={product.name}
-                      secondary={`$${product.price?.toFixed(2)}`}
+                      secondary={`$${fixed(effectivePrice(product))}`}
                     />
                   </ListItem>
                 ))}

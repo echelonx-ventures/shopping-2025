@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { Link } from 'react-router-dom';
 import useStoreSettings from '../hooks/useStoreSettings';
+import useCategories from '../hooks/useCategories';
 import MUILink from '@mui/material/Link';
 import {
   Facebook, Twitter, Instagram, YouTube,
@@ -15,15 +16,6 @@ import {
 /* ──────────────────────────────────────────────
  *  Category data — IDs match ProductList.js
  * ────────────────────────────────────────────── */
-const categories = [
-  { name: 'Electronics',   id: 1 },
-  { name: 'Computers',     id: 2 },
-  { name: 'Smartphones',   id: 3 },
-  { name: 'Cameras',       id: 4 },
-  { name: 'Home & Garden', id: 5 },
-  { name: 'Furniture',     id: 6 },
-  { name: 'Kitchen',       id: 7 },
-];
 
 const paymentMethods = [
   'Visa', 'Mastercard', 'PayPal', 'Stripe', 'Apple Pay', 'Google Pay',
@@ -216,6 +208,8 @@ function ContactInfo({ icon: Icon, text }) {
  * ═════════════════════════════════════════════ */
 const Footer = () => {
   const { site, social_media: social } = useStoreSettings();
+  // Categories from Admin > Categories (first 7)
+  const categories = useCategories().slice(0, 7);
   const currentYear = new Date().getFullYear();
 
   return (
@@ -292,7 +286,7 @@ const Footer = () => {
               <SectionHeading>Categories</SectionHeading>
               <List disablePadding>
                 {categories.map((cat) => (
-                  <FooterLink key={cat.id} to={`/products?category_id=${cat.id}`}>
+                  <FooterLink key={cat.cat_id} to={`/products?category_id=${cat.cat_id}`}>
                     {cat.name}
                   </FooterLink>
                 ))}

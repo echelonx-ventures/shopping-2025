@@ -12,8 +12,11 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import ReturnsIcon from '@mui/icons-material/AssignmentReturn';
+import { fixed, effectivePrice } from '../utils/format';
+import useStoreSettings from '../hooks/useStoreSettings';
 
 const ProductDetail = () => {
+  const { shipping } = useStoreSettings();
   const { id } = useParams();
   const dispatch = useDispatch();
   const { product, loading, error } = useSelector(state => state.products);
@@ -169,10 +172,10 @@ const ProductDetail = () => {
           </Box>
           
           <Typography variant="h5" color="error" gutterBottom>
-            ${product.sale_price?.toFixed(2) || product.price?.toFixed(2)}
+            ${fixed(effectivePrice(product))}
             {product.sale_price && product.sale_price < product.price && (
               <Typography component="span" color="text.secondary" sx={{ ml: 1, textDecoration: 'line-through' }}>
-                ${product.price?.toFixed(2)}
+                ${fixed(product.price)}
               </Typography>
             )}
           </Typography>
@@ -212,11 +215,18 @@ const ProductDetail = () => {
           <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <LocalShippingIcon color="primary" />
-              <Typography variant="body2">Free shipping on orders over $50</Typography>
+              <Typography variant="body2">
+                {/* From Admin > Store settings */}
+                {shipping.enable_free_shipping
+                  ? `Free shipping on orders of $${fixed(shipping.free_shipping_min_amount).replace(/\.00$/, '')} or more`
+                  : 'Shipping cost shown at checkout'}
+              </Typography>
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <ReturnsIcon color="primary" />
-              <Typography variant="body2">30-day return policy</Typography>
+              <Typography variant="body2">
+                <Link to="/returns">Returns and refunds</Link>
+              </Typography>
             </Box>
           </Box>
           
@@ -267,7 +277,7 @@ const ProductDetail = () => {
                       {rp.name}
                     </Typography>
                     <Typography variant="body2" color="text.secondary" gutterBottom>
-                      ${rp.sale_price?.toFixed(2) || rp.price?.toFixed(2)}
+                      ${fixed(effectivePrice(rp))}
                     </Typography>
                     <Button
                       size="small"

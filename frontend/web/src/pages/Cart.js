@@ -5,6 +5,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { removeFromCart, updateQuantity } from '../store/slices/cartSlice';
 import { Add, Remove } from '@mui/icons-material';
+import { fixed } from '../utils/format';
 
 const Cart = () => {
   const dispatch = useDispatch();
@@ -72,7 +73,7 @@ const Cart = () => {
                         <Typography>{item.name}</Typography>
                       </Box>
                     </TableCell>
-                    <TableCell>${item.price.toFixed(2)}</TableCell>
+                    <TableCell>${fixed(item.price)}</TableCell>
                     <TableCell>
                       <Box sx={{ display: 'flex', alignItems: 'center' }}>
                         <IconButton 

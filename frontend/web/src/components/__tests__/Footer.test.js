@@ -4,6 +4,12 @@ import '@testing-library/jest-dom';
 import { BrowserRouter } from 'react-router-dom';
 import Footer from '../Footer';
 
+/* ── Categories (normally loaded from /api/product/categories) ── */
+jest.mock('../../hooks/useCategories', () => ({
+  __esModule: true,
+  default: () => [{ cat_id: 7, name: 'Test Category' }],
+}));
+
 /* ── Store settings (normally loaded from /api/config/public-settings) ── */
 jest.mock('../../hooks/useStoreSettings', () => ({
   __esModule: true,
@@ -117,6 +123,7 @@ describe('Footer', () => {
     expect(screen.getByText('1 Test Street')).toBeInTheDocument();
     expect(screen.queryByText('+1 (555) 123-4567')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Facebook')).toHaveAttribute('href', 'https://facebook.com/example');
+    expect(screen.getByText('Test Category')).toBeInTheDocument();
     expect(screen.queryByLabelText('YouTube')).not.toBeInTheDocument();
   });
 

@@ -9,6 +9,7 @@ import StarIcon from '@mui/icons-material/Star';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { reviewsApi } from '../services/api';
 import { useSelector } from 'react-redux';
+import { fixed } from '../utils/format';
 
 function AverageRating({ value, count }) {
   const avg = value || 0;
@@ -36,7 +37,7 @@ function AverageRating({ value, count }) {
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      <Typography variant="h4" component="span" fontWeight="bold">{avg.toFixed(1)}</Typography>
+      <Typography variant="h4" component="span" fontWeight="bold">{fixed(avg, 1) || '0.0'}</Typography>
       <Box>{stars}</Box>
       <Typography variant="body2" color="textSecondary">({count} reviews)</Typography>
     </Box>

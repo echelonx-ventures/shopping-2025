@@ -7,6 +7,7 @@ import { fetchProducts } from '../store/slices/productSlice';
 import SearchIcon from '@mui/icons-material/Search';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
 import ViewListIcon from '@mui/icons-material/ViewList';
+import { fixed } from '../utils/format';
 // Simple debounce utility (inline, since lodash is not installed)
 const debounce = (fn, delay) => {
   let timer;
@@ -236,10 +237,10 @@ const ProductList = () => {
                         </Box>
                       )}
                       <Typography variant="body2" color="text.secondary">
-                        ${product.price?.toFixed(2)}
+                        ${fixed(product.price)}
                         {product.sale_price && product.sale_price < product.price && (
                           <Typography component="span" color="error" sx={{ ml: 1, fontWeight: 'bold' }}>
-                            Sale: ${product.sale_price.toFixed(2)}
+                            Sale: ${fixed(product.sale_price)}
                           </Typography>
                         )}
                       </Typography>
@@ -302,10 +303,10 @@ const ProductList = () => {
                             </Box>
                           )}
                           <Typography variant="body2" color="text.secondary" component="span">
-                            ${product.price?.toFixed(2)}
+                            ${fixed(product.price)}
                             {product.sale_price && product.sale_price < product.price && (
                               <Typography component="span" color="error" sx={{ ml: 1, fontWeight: 'bold' }}>
-                                Sale: ${product.sale_price.toFixed(2)}
+                                Sale: ${fixed(product.sale_price)}
                               </Typography>
                             )}
                           </Typography>

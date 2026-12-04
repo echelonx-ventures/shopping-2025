@@ -288,7 +288,7 @@ const Checkout = () => {
                   Shipping to: {shipping.fullName}, {shipping.address}, {shipping.city}, {shipping.state} {shipping.zip}, {shipping.country}
                 </Typography>
                 <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                  Payment: {paymentMethod === 'credit_card' ? 'Credit / Debit Card' : 'PayPal'}
+                  Payment: {{ credit_card: 'Credit / Debit Card', paypal: 'PayPal', cod: 'Cash on Delivery' }[paymentMethod] || paymentMethod}
                 </Typography>
                 <Divider sx={{ my: 2 }} />
                 <Typography variant="subtitle1" gutterBottom>Order Total: <strong>${total.toFixed(2)}</strong></Typography>

@@ -19,6 +19,7 @@ import {
 } from '@mui/icons-material';
 import { orderApi, loyaltyApi, userApi, notificationApi } from '../services/api';
 import { loadUser } from '../store/slices/authSlice';
+import { fixed } from '../utils/format';
 
 const STATUS_COLORS = {
   pending: 'warning',
@@ -257,7 +258,7 @@ function OrdersTab() {
                 <Grid item xs={6} sm={3} md={2}>
                   <Typography variant="subtitle2" color="text.secondary">Total</Typography>
                   <Typography fontWeight="bold">
-                    ${typeof order.total === 'number' ? order.total.toFixed(2) : order.total}
+                    ${fixed(order.total_amount ?? order.total)}
                   </Typography>
                 </Grid>
                 <Grid item xs={6} sm={3} md={2}>
